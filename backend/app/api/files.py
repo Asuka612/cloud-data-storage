@@ -1,9 +1,12 @@
-import hashlib
-import uuid
-from fastapi.responses import StreamingResponse
-from urllib.parse import quote
-from pathlib import Path
 
+import hashlib
+import os
+import uuid
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote
+
+from dotenv import load_dotenv
 from fastapi import (
     APIRouter,
     Depends,
@@ -11,11 +14,23 @@ from fastapi import (
     HTTPException,
     UploadFile
 )
+from fastapi.responses import StreamingResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
 from app.models.file import File as FileModel
 from app.storage.silo_client import silo_client, S3_BUCKET
+
+
+# Đọc cấu hình từ backend/.env
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+load_dotenv(BACKEND_DIR / ".env")
+
+# Giới hạn dung lượng lưu trữ
+STORAGE_QUOTA_BYTES = int(
+    os.getenv("STORAGE_QUOTA_BYTES", "1073741824")
+)
 
 
 router = APIRouter(
@@ -24,34 +39,68 @@ router = APIRouter(
 )
 
 
+# =====================================================
+# 1. UPLOAD FILE
+# =====================================================
+
 @router.post("/upload")
 def upload_file(
     upload: UploadFile = FastAPIFile(...),
     db: Session = Depends(get_db)
 ):
-    # Kiểm tra tên file
-    if not upload.filename:
-        raise HTTPException(
-            status_code=400,
-            detail="File name is required"
-        )
-
-    # Lấy tên file an toàn
-    file_name = upload.filename.replace("\\", "/").split("/")[-1]
-
-    # Tạo object_key duy nhất
-    file_extension = Path(file_name).suffix
-    object_key = f"{uuid.uuid4().hex}{file_extension}"
-
-    # Lấy loại file
-    mime_type = upload.content_type or "application/octet-stream"
-
     try:
-        # Tính kích thước và checksum
-        upload.file.seek(0, 2)
+        # Kiểm tra tên file
+        if not upload.filename:
+            raise HTTPException(
+                status_code=400,
+                detail="File name is required"
+            )
+
+        # Lấy tên file an toàn
+        file_name = upload.filename.replace("\\", "/").split("/")[-1]
+
+        # Tạo object_key duy nhất
+        file_extension = Path(file_name).suffix
+        object_key = f"{uuid.uuid4().hex}{file_extension}"
+
+        # Lấy loại file
+        mime_type = upload.content_type or "application/octet-stream"
+
+        # Tính kích thước file
+        upload.file.seek(0, os.SEEK_END)
         file_size = upload.file.tell()
         upload.file.seek(0)
 
+        # Kiểm tra dung lượng đang sử dụng
+        used_bytes = (
+            db.query(
+                func.coalesce(func.sum(FileModel.size_bytes), 0)
+            )
+            .filter(FileModel.deleted_at.is_(None))
+            .scalar()
+        )
+
+        used_bytes = int(used_bytes or 0)
+
+        # Kiểm tra dung lượng còn lại
+        if used_bytes + file_size > STORAGE_QUOTA_BYTES:
+            remaining_bytes = max(
+                STORAGE_QUOTA_BYTES - used_bytes,
+                0
+            )
+
+            raise HTTPException(
+                status_code=413,
+                detail={
+                    "message": "Dung lượng lưu trữ không đủ!",
+                    "file_size_bytes": file_size,
+                    "used_bytes": used_bytes,
+                    "remaining_bytes": remaining_bytes,
+                    "quota_bytes": STORAGE_QUOTA_BYTES
+                }
+            )
+
+        # Tính SHA-256 checksum
         sha256 = hashlib.sha256()
 
         while True:
@@ -67,70 +116,78 @@ def upload_file(
         # Đưa nội dung file lên Silo
         upload.file.seek(0)
 
-        silo_client.put_object(
-            bucket_name=S3_BUCKET,
-            object_name=object_key,
-            data=upload.file,
-            length=file_size,
-            content_type=mime_type
-        )
-
-    except Exception as error:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Storage upload failed: {str(error)}"
-        )
-
-    # Lưu Metadata vào MySQL
-    try:
-        new_file = FileModel(
-            file_name=file_name,
-            object_key=object_key,
-            mime_type=mime_type,
-            size_bytes=file_size,
-            checksum=checksum,
-            user_id=None
-        )
-
-        db.add(new_file)
-        db.commit()
-        db.refresh(new_file)
-
-        return {
-            "message": "File uploaded successfully",
-            "data": {
-                "file_id": new_file.file_id,
-                "file_name": new_file.file_name,
-                "object_key": new_file.object_key,
-                "mime_type": new_file.mime_type,
-                "size_bytes": new_file.size_bytes,
-                "checksum": new_file.checksum,
-                "uploaded_at": new_file.uploaded_at
-            }
-        }
-
-    except Exception as error:
-        db.rollback()
-
-        # Nếu lưu Metadata thất bại, xóa file vừa upload
         try:
-            silo_client.remove_object(
-                S3_BUCKET,
-                object_key
+            silo_client.put_object(
+                bucket_name=S3_BUCKET,
+                object_name=object_key,
+                data=upload.file,
+                length=file_size,
+                content_type=mime_type
             )
-        except Exception:
-            pass
 
-        raise HTTPException(
-            status_code=500,
-            detail=f"Database save failed: {str(error)}"
-        )
+        except Exception as error:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Storage upload failed: {str(error)}"
+            ) from error
+
+        # Lưu Metadata vào MySQL
+        try:
+            new_file = FileModel(
+                file_name=file_name,
+                object_key=object_key,
+                mime_type=mime_type,
+                size_bytes=file_size,
+                checksum=checksum,
+                user_id=None
+            )
+
+            db.add(new_file)
+            db.commit()
+            db.refresh(new_file)
+
+            return {
+                "message": "File uploaded successfully",
+                "data": {
+                    "file_id": new_file.file_id,
+                    "file_name": new_file.file_name,
+                    "object_key": new_file.object_key,
+                    "mime_type": new_file.mime_type,
+                    "size_bytes": new_file.size_bytes,
+                    "checksum": new_file.checksum,
+                    "uploaded_at": new_file.uploaded_at
+                }
+            }
+
+        except Exception as error:
+            db.rollback()
+
+            # Nếu lưu Metadata thất bại, xóa file khỏi Silo
+            try:
+                silo_client.remove_object(
+                    S3_BUCKET,
+                    object_key
+                )
+            except Exception:
+                pass
+
+            raise HTTPException(
+                status_code=500,
+                detail=f"Database save failed: {str(error)}"
+            ) from error
 
     finally:
         upload.file.close()
 
+
+# =====================================================
+# 2. VIEW FILES
+# =====================================================
+
 @router.get("")
-def get_files(db: Session = Depends(get_db)):
+def get_files(
+    db: Session = Depends(get_db)
+):
     # Lấy danh sách file chưa bị xóa
     files = (
         db.query(FileModel)
@@ -155,6 +212,12 @@ def get_files(db: Session = Depends(get_db)):
             for file in files
         ]
     }
+
+
+# =====================================================
+# 3. DOWNLOAD FILE
+# =====================================================
+
 @router.get("/{file_id}/download")
 def download_file(
     file_id: str,
@@ -187,7 +250,7 @@ def download_file(
         raise HTTPException(
             status_code=502,
             detail=f"Storage download failed: {str(error)}"
-        )
+        ) from error
 
     # Trả file theo dạng streaming
     def file_iterator():
@@ -211,3 +274,69 @@ def download_file(
         media_type=file_record.mime_type or "application/octet-stream",
         headers=headers
     )
+
+
+# =====================================================
+# 4. DELETE FILE
+# =====================================================
+
+@router.delete("/{file_id}")
+def delete_file(
+    file_id: str,
+    db: Session = Depends(get_db)
+):
+    # Tìm file trong Database
+    file_record = (
+        db.query(FileModel)
+        .filter(
+            FileModel.file_id == file_id,
+            FileModel.deleted_at.is_(None)
+        )
+        .first()
+    )
+
+    if not file_record:
+        raise HTTPException(
+            status_code=404,
+            detail="File not found"
+        )
+
+    # Đánh dấu file đã bị xóa trong Database
+    file_record.deleted_at = datetime.utcnow()
+
+    try:
+        db.commit()
+
+    except Exception as error:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to update file metadata"
+        ) from error
+
+    # Xóa nội dung file khỏi Silo
+    try:
+        silo_client.remove_object(
+            S3_BUCKET,
+            file_record.object_key
+        )
+
+    except Exception as error:
+        # Khôi phục trạng thái nếu xóa trên Storage thất bại
+        try:
+            file_record.deleted_at = None
+            db.commit()
+        except Exception:
+            db.rollback()
+
+        raise HTTPException(
+            status_code=502,
+            detail=f"Storage deletion failed: {str(error)}"
+        ) from error
+
+    return {
+        "message": "File deleted successfully",
+        "file_id": file_id,
+        "file_name": file_record.file_name
+    }

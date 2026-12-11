@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from app.api.files import router as files_router
-
+from app.api.storage import router as storage_router
 
 app = FastAPI(
     title="Cloud Data Storage API",
@@ -12,7 +12,7 @@ app = FastAPI(
 
 # Đăng ký các API quản lý tập tin
 app.include_router(files_router)
-
+app.include_router(storage_router)
 
 @app.get("/")
 def home():
