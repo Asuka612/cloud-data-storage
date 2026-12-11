@@ -36,3 +36,12 @@ class Base(DeclarativeBase):
 def check_database_connection():
     with engine.connect() as connection:
         connection.execute(text("SELECT 1"))
+
+# Dependency quản lý Database Session
+def get_db():
+    db = SessionLocal()
+
+    try:
+        yield db
+    finally:
+        db.close()
