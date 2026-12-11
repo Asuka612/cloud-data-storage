@@ -1,0 +1,24 @@
+# Python virtual environment
+**/.venv/
+
+# Python cache
+**/__pycache__/
+*.py[cod]
+
+# Environment variables and secrets
+.env
+.env.*
+docker/.env
+backend/.env
+!.env.example
+
+# Node.js
+**/node_modules/
+frontend/dist/
+
+# IDE
+.vscode/
+
+# Operating system
+.DS_Store
+Thumbs.db
