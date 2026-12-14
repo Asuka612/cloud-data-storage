@@ -1,26 +1,17 @@
-import os
-from pathlib import Path
-
-from dotenv import load_dotenv
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
+from app.core.config import DEFAULT_STORAGE_QUOTA_BYTES as STORAGE_QUOTA_BYTES
 from app.database.connection import get_db
+from app.dependencies.auth import get_current_user
 from app.models.file import File as FileModel
-
-
-# Đọc cấu hình
-BACKEND_DIR = Path(__file__).resolve().parents[2]
-load_dotenv(BACKEND_DIR / ".env")
-
-STORAGE_QUOTA_BYTES = int(
-    os.getenv("STORAGE_QUOTA_BYTES", 1073741824)
-)
+from app.models.user import User
 
 router = APIRouter(
     prefix="/api/storage",
-    tags=["Storage Management"]
+    tags=["Storage Management"],
+    dependencies=[Depends(get_current_user)]
 )
 
 
@@ -39,15 +30,19 @@ def format_bytes(size):
 
 @router.get("/usage")
 def get_storage_usage(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    # Tính tổng dung lượng file chưa bị xóa
-    used_bytes = (
+    # Tính tổng dung lượng file của riêng người dùng này
+    used_bytes = int(
         db.query(
             func.coalesce(func.sum(FileModel.size_bytes), 0)
         )
-        .filter(FileModel.deleted_at.is_(None))
-        .scalar()
+        .filter(
+            FileModel.user_id == current_user.user_id,
+            FileModel.deleted_at.is_(None)
+        )
+        .scalar() or 0
     )
 
     # Tính dung lượng còn lại

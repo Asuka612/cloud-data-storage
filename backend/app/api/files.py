@@ -6,7 +6,6 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
-from dotenv import load_dotenv
 from fastapi import (
     APIRouter,
     Depends,
@@ -18,24 +17,18 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.config import DEFAULT_STORAGE_QUOTA_BYTES as STORAGE_QUOTA_BYTES
 from app.database.connection import get_db
+from app.dependencies.auth import get_current_user
 from app.models.file import File as FileModel
+from app.models.user import User
 from app.storage.silo_client import silo_client, S3_BUCKET
-
-
-# Đọc cấu hình từ backend/.env
-BACKEND_DIR = Path(__file__).resolve().parents[2]
-load_dotenv(BACKEND_DIR / ".env")
-
-# Giới hạn dung lượng lưu trữ
-STORAGE_QUOTA_BYTES = int(
-    os.getenv("STORAGE_QUOTA_BYTES", "1073741824")
-)
 
 
 router = APIRouter(
     prefix="/api/files",
-    tags=["File Management"]
+    tags=["File Management"],
+    dependencies=[Depends(get_current_user)]
 )
 
 
@@ -46,7 +39,8 @@ router = APIRouter(
 @router.post("/upload")
 def upload_file(
     upload: UploadFile = FastAPIFile(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     try:
         # Kiểm tra tên file
@@ -71,12 +65,15 @@ def upload_file(
         file_size = upload.file.tell()
         upload.file.seek(0)
 
-        # Kiểm tra dung lượng đang sử dụng
+        # Kiểm tra dung lượng đang sử dụng của CHÍNH người dùng này
         used_bytes = (
             db.query(
                 func.coalesce(func.sum(FileModel.size_bytes), 0)
             )
-            .filter(FileModel.deleted_at.is_(None))
+            .filter(
+                FileModel.user_id == current_user.user_id,
+                FileModel.deleted_at.is_(None)
+            )
             .scalar()
         )
 
@@ -139,7 +136,7 @@ def upload_file(
                 mime_type=mime_type,
                 size_bytes=file_size,
                 checksum=checksum,
-                user_id=None
+                user_id=current_user.user_id
             )
 
             db.add(new_file)
@@ -186,12 +183,16 @@ def upload_file(
 
 @router.get("")
 def get_files(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    # Lấy danh sách file chưa bị xóa
+    # Chỉ lấy file của chính người dùng đang đăng nhập
     files = (
         db.query(FileModel)
-        .filter(FileModel.deleted_at.is_(None))
+        .filter(
+            FileModel.user_id == current_user.user_id,
+            FileModel.deleted_at.is_(None)
+        )
         .order_by(FileModel.uploaded_at.desc())
         .all()
     )
@@ -221,13 +222,15 @@ def get_files(
 @router.get("/{file_id}/download")
 def download_file(
     file_id: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    # Tìm file trong Database
+    # Tìm file trong Database (chỉ trong số file của người dùng này)
     file_record = (
         db.query(FileModel)
         .filter(
             FileModel.file_id == file_id,
+            FileModel.user_id == current_user.user_id,
             FileModel.deleted_at.is_(None)
         )
         .first()
@@ -283,13 +286,15 @@ def download_file(
 @router.delete("/{file_id}")
 def delete_file(
     file_id: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    # Tìm file trong Database
+    # Tìm file trong Database (chỉ trong số file của người dùng này)
     file_record = (
         db.query(FileModel)
         .filter(
             FileModel.file_id == file_id,
+            FileModel.user_id == current_user.user_id,
             FileModel.deleted_at.is_(None)
         )
         .first()

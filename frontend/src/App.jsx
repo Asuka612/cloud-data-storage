@@ -3,10 +3,17 @@ import { BrowserRouter, NavLink, Navigate, Route, Routes, Link, useLocation } fr
 import OverviewPage from "./pages/Overview";
 import FilesPage from "./pages/Files";
 import StoragePage from "./pages/Storage";
+import AuthPage from "./pages/Auth";
+import { AuthProvider } from "./auth";
+import { useApiFetch, useAuth } from "./authContext";
 import { getErrorMessage } from "./utils";
 import "./App.css";
 
 function Sidebar() {
+  const { user, logout } = useAuth();
+
+  const initial = (user?.username || "U").trim().charAt(0).toUpperCase();
+
   return (
     <aside className="sidebar">
       <Link to="/" className="brand">
@@ -63,11 +70,14 @@ function Sidebar() {
         </div>
 
         <div className="profile">
-          <div className="avatar">U</div>
+          <div className="avatar">{initial}</div>
           <div>
-            <strong>Người dùng</strong>
-            <span>Tài khoản khách</span>
+            <strong>{user?.username || "Người dùng"}</strong>
+            <span>{user?.role === "admin" ? "Quản trị viên" : "Thành viên"}</span>
           </div>
+          <button className="logout-button" onClick={logout} title="Đăng xuất">
+            ⏻
+          </button>
         </div>
       </div>
     </aside>
@@ -128,6 +138,7 @@ function Notification({ message, onClose }) {
 
 
 function CloudStorageApp() {
+  const apiFetch = useApiFetch();
   const [files, setFiles] = useState([]);
   const [usage, setUsage] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -137,8 +148,8 @@ function CloudStorageApp() {
   const loadData = useCallback(async () => {
     try {
       const [filesResponse, usageResponse] = await Promise.all([
-        fetch("/api/files"),
-        fetch("/api/storage/usage"),
+        apiFetch("/api/files"),
+        apiFetch("/api/storage/usage"),
       ]);
 
       if (!filesResponse.ok) {
@@ -162,7 +173,7 @@ function CloudStorageApp() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   useEffect(() => {
     loadData();
@@ -177,7 +188,7 @@ function CloudStorageApp() {
       const formData = new FormData();
       formData.append("upload", selectedFile);
 
-      const response = await fetch("/api/files/upload", {
+      const response = await apiFetch("/api/files/upload", {
         method: "POST",
         body: formData,
       });
@@ -209,7 +220,7 @@ function CloudStorageApp() {
   // Download API
   const handleDownload = async (file) => {
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/files/${encodeURIComponent(file.file_id)}/download`
       );
 
@@ -251,7 +262,7 @@ function CloudStorageApp() {
     if (!confirmed) return;
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/files/${encodeURIComponent(file.file_id)}`,
         { method: "DELETE" }
       );
@@ -335,10 +346,51 @@ function CloudStorageApp() {
 }
 
 
+// Chỉ cho vào ứng dụng khi đã đăng nhập
+function ProtectedApp() {
+  const { isAuthenticated, ready } = useAuth();
+
+  if (!ready) {
+    return <div className="boot-screen">Đang kiểm tra phiên đăng nhập...</div>;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <CloudStorageApp />;
+}
+
+// Trang đăng nhập / đăng ký - đã đăng nhập thì chuyển vào trong
+function PublicAuth() {
+  const { isAuthenticated, ready } = useAuth();
+
+  if (!ready) {
+    return <div className="boot-screen">Đang tải...</div>;
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <AuthPage />;
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<PublicAuth />} />
+      <Route path="/*" element={<ProtectedApp />} />
+    </Routes>
+  );
+}
+
 function App() {
   return (
     <BrowserRouter>
-      <CloudStorageApp />
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </BrowserRouter>
   );
 }
