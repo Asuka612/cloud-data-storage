@@ -398,6 +398,21 @@ Thông tin bao gồm:
 - Gói dịch vụ.
 - Trạng thái giao dịch.
 
+### Quy tắc thống nhất cho bản mô phỏng thanh toán
+
+- Chỉ mô phỏng thanh toán để trình bày và kiểm thử; không kết nối cổng thanh toán thật và không yêu cầu thông tin thẻ.
+- Khi thanh toán gói trả phí, giao diện cho người dùng chọn kết quả thành công hoặc thất bại; người dùng cũng có thể đóng mô phỏng trước khi chọn kết quả.
+- Mỗi lần mô phỏng thành công hoặc thất bại tạo một giao dịch với phương thức `mock`.
+- Nếu thất bại, giao dịch được ghi nhận là `FAILED`, hóa đơn và đăng ký kết thúc ở trạng thái thất bại. Người dùng có thể chọn lại gói từ đầu để tạo checkout mới; gói hiện tại không bị thay đổi.
+- Nếu đóng mô phỏng trước khi chọn kết quả, checkout đang chờ được đóng và không tạo giao dịch; người dùng có thể chọn gói khác.
+- Chỉ khi thành công, hóa đơn được đánh dấu đã thanh toán và gói mới được kích hoạt. Nếu người dùng đang có gói trả phí, gói đó kết thúc tại thời điểm gói mới được kích hoạt; không hoàn tiền hoặc cộng dồn thời gian còn lại.
+- Mỗi người dùng chỉ có một gói hoạt động tại một thời điểm.
+- Không thể tạo giao dịch cho gói đang sử dụng hoặc chuyển sang gói có giá bằng hay thấp hơn gói hiện tại. Chỉ gói có giá cao hơn mới được chọn khi đang có gói hoạt động.
+- Khi chọn gói có giá cao hơn trong lúc gói trả phí hiện tại còn thời hạn, giao diện phải yêu cầu xác nhận trước khi tạo checkout.
+- Gói Free có giá 0, được kích hoạt không cần thanh toán và không hết hạn. Sau khi gói trả phí hết hạn, người dùng có thể chọn Free hoặc gói khác.
+- Gia hạn là thủ công; hệ thống không tự động tạo giao dịch khi gói hết hạn.
+- Khi dung lượng đang dùng vượt hạn mức hiện tại, các tập tin vẫn được giữ; người dùng vẫn có thể xem, tải xuống và xóa tập tin nhưng không thể tải lên tập tin mới.
+
 ---
 
 ## 3.6. Quản trị hệ thống

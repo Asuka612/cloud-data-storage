@@ -61,4 +61,5 @@ def change_password(
         )
 
     user.password_hash = hash_password(new_password)
+    user.hashed_password = user.password_hash
     db.commit()

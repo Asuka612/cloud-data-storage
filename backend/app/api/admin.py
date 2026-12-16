@@ -46,6 +46,7 @@ def update_user_status(
         )
 
     user.status = payload.status
+    user.is_active = payload.status == "active"
     db.commit()
     db.refresh(user)
 

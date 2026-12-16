@@ -1,4 +1,5 @@
 import { formatBytes } from "../utils";
+import { Link } from "react-router-dom";
 import "./Storage.css";
 
 function StatisticsCards({ files, usage }) {
@@ -56,6 +57,17 @@ export default function StoragePage({ files, usage }) {
 
       <StorageProgress usage={usage} />
 
+      {usage && usage.used_bytes > usage.quota_bytes && (
+        <section className="storage-limit-warning" role="status">
+          <strong>Dung lượng đang dùng vượt hạn mức {usage.plan_name}.</strong>
+          <p>
+            Tập tin hiện có vẫn được giữ. Bạn vẫn có thể tải xuống hoặc xóa tập tin,
+            nhưng cần giải phóng dung lượng hoặc chọn gói lớn hơn để tải tệp mới.
+          </p>
+          <Link to="/billing">Xem các gói dịch vụ →</Link>
+        </section>
+      )}
+
       <section className="files-card storage-details-card">
         <div className="files-heading">
           <div>
@@ -69,6 +81,13 @@ export default function StoragePage({ files, usage }) {
             <span>Dung lượng tối đa</span>
             <strong>
               {usage ? usage.quota : "—"}
+            </strong>
+          </div>
+
+          <div className="storage-detail-item">
+            <span>Gói đang áp dụng</span>
+            <strong>
+              {usage ? usage.plan_name : "—"}
             </strong>
           </div>
 

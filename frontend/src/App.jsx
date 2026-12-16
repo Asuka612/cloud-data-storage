@@ -3,6 +3,7 @@ import { BrowserRouter, NavLink, Navigate, Route, Routes, Link, useLocation } fr
 import OverviewPage from "./pages/Overview";
 import FilesPage from "./pages/Files";
 import StoragePage from "./pages/Storage";
+import BillingPage from "./pages/Billing";
 import AuthPage from "./pages/Auth";
 import { AuthProvider } from "./auth";
 import { useApiFetch, useAuth } from "./authContext";
@@ -57,6 +58,16 @@ function Sidebar() {
           <span>◫</span>
           Dung lượng
         </NavLink>
+
+        <NavLink
+          to="/billing"
+          className={({ isActive }) =>
+            `nav-item ${isActive ? "active" : ""}`
+          }
+        >
+          <span>◇</span>
+          Gói dịch vụ
+        </NavLink>
       </nav>
 
       <div className="sidebar-bottom">
@@ -104,6 +115,11 @@ function PageHeader({ onRefresh }) {
       title: "Quản lý dung lượng",
       description: "Theo dõi và kiểm tra không gian lưu trữ của hệ thống.",
     },
+    "/billing": {
+      breadcrumb: "Không gian làm việc / Gói dịch vụ",
+      title: "Gói dịch vụ",
+      description: "Quản lý gói lưu trữ và theo dõi các giao dịch mô phỏng.",
+    },
   };
 
   const currentPage = pageInfo[location.pathname] || pageInfo["/"];
@@ -144,6 +160,7 @@ function CloudStorageApp() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const loadData = useCallback(async () => {
     try {
@@ -175,8 +192,13 @@ function CloudStorageApp() {
     }
   }, [apiFetch]);
 
-  useEffect(() => {
+  const handleRefresh = () => {
+    setRefreshKey((current) => current + 1);
     loadData();
+  };
+
+  useEffect(() => {
+    void Promise.resolve().then(loadData);
   }, [loadData]);
 
   // Upload API
@@ -290,7 +312,7 @@ function CloudStorageApp() {
       <Sidebar />
 
       <main className="main-content">
-        <PageHeader onRefresh={loadData} />
+        <PageHeader onRefresh={handleRefresh} />
 
         <Notification
           message={message}
@@ -331,6 +353,11 @@ function CloudStorageApp() {
                 usage={usage}
               />
             }
+          />
+
+          <Route
+            path="/billing"
+            element={<BillingPage refreshKey={refreshKey} />}
           />
 
           <Route path="*" element={<Navigate to="/" replace />} />

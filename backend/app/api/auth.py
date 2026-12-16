@@ -3,7 +3,11 @@ from sqlalchemy.orm import Session
 
 from app.core.security import (
     create_access_token,
+    fake_bcrypt_password_check,
+    fake_legacy_password_check,
     fake_password_check,
+    hash_password,
+    needs_password_rehash,
     verify_password
 )
 from app.database.connection import get_db
@@ -51,7 +55,14 @@ def login(
             detail="Email hoặc mật khẩu không đúng"
         )
 
-    if not verify_password(payload.password, user.password_hash):
+    legacy_password_hash = needs_password_rehash(user.password_hash)
+    password_is_valid = verify_password(payload.password, user.password_hash)
+    if legacy_password_hash:
+        fake_bcrypt_password_check(payload.password)
+    else:
+        fake_legacy_password_check(payload.password)
+
+    if not password_is_valid:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email hoặc mật khẩu không đúng"
@@ -62,6 +73,11 @@ def login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Tài khoản đã bị khóa"
         )
+
+    if legacy_password_hash:
+        user.password_hash = hash_password(payload.password)
+        user.hashed_password = user.password_hash
+        db.commit()
 
     token = create_access_token(user.user_id, user.role)
 

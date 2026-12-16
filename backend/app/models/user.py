@@ -16,6 +16,12 @@ class User(Base):
         default=lambda: str(uuid.uuid4())
     )
 
+    id: Mapped[str] = mapped_column(
+        String(36),
+        nullable=False,
+        unique=True
+    )
+
     username: Mapped[str] = mapped_column(
         String(50),
         nullable=False
@@ -33,11 +39,21 @@ class User(Base):
         nullable=False
     )
 
+    hashed_password: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False
+    )
+
     # user | admin
     role: Mapped[str] = mapped_column(
         String(20),
         default="user",
         nullable=False
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        nullable=False,
+        default=True
     )
 
     # active | locked
@@ -59,3 +75,13 @@ class User(Base):
         onupdate=datetime.utcnow,
         nullable=False
     )
+
+    def __init__(self, **kwargs):
+        if "user_id" not in kwargs:
+            kwargs["user_id"] = str(uuid.uuid4())
+        kwargs.setdefault("id", kwargs["user_id"])
+        if "password_hash" in kwargs:
+            kwargs.setdefault("hashed_password", kwargs["password_hash"])
+        if "status" in kwargs:
+            kwargs.setdefault("is_active", kwargs["status"] == "active")
+        super().__init__(**kwargs)

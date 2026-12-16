@@ -20,8 +20,3 @@ JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(
     os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "480")
 )
-
-# Hạn mức lưu trữ mặc định của mỗi người dùng (byte)
-DEFAULT_STORAGE_QUOTA_BYTES = int(
-    os.getenv("STORAGE_QUOTA_BYTES", "1073741824")
-)

@@ -14,14 +14,13 @@ from fastapi import (
     UploadFile
 )
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.config import DEFAULT_STORAGE_QUOTA_BYTES as STORAGE_QUOTA_BYTES
 from app.database.connection import get_db
 from app.dependencies.auth import get_current_user
 from app.models.file import File as FileModel
 from app.models.user import User
+from app.services.billing_service import get_current_plan, get_used_storage_bytes
 from app.storage.silo_client import silo_client, S3_BUCKET
 
 
@@ -65,35 +64,30 @@ def upload_file(
         file_size = upload.file.tell()
         upload.file.seek(0)
 
-        # Kiểm tra dung lượng đang sử dụng của CHÍNH người dùng này
-        used_bytes = (
-            db.query(
-                func.coalesce(func.sum(FileModel.size_bytes), 0)
-            )
-            .filter(
-                FileModel.user_id == current_user.user_id,
-                FileModel.deleted_at.is_(None)
-            )
-            .scalar()
-        )
-
-        used_bytes = int(used_bytes or 0)
+        plan = get_current_plan(db, current_user.user_id)
+        quota_bytes = plan.storage_limit_bytes
+        used_bytes = get_used_storage_bytes(db, current_user.user_id)
 
         # Kiểm tra dung lượng còn lại
-        if used_bytes + file_size > STORAGE_QUOTA_BYTES:
+        if used_bytes > quota_bytes or used_bytes + file_size > quota_bytes:
             remaining_bytes = max(
-                STORAGE_QUOTA_BYTES - used_bytes,
+                quota_bytes - used_bytes,
                 0
             )
 
             raise HTTPException(
                 status_code=413,
                 detail={
-                    "message": "Dung lượng lưu trữ không đủ!",
+                    "message": (
+                        "Dung lượng đang dùng đã vượt hạn mức của gói hiện tại."
+                        if used_bytes > quota_bytes
+                        else "Dung lượng lưu trữ không đủ!"
+                    ),
                     "file_size_bytes": file_size,
                     "used_bytes": used_bytes,
                     "remaining_bytes": remaining_bytes,
-                    "quota_bytes": STORAGE_QUOTA_BYTES
+                    "quota_bytes": quota_bytes,
+                    "plan_name": plan.name,
                 }
             )
 
