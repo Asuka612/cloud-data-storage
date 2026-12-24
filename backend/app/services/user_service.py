@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password, verify_password
 from app.models.user import User
+from app.services.storage_service import assign_plan_to_user, get_default_free_plan
 
 
 def get_user_by_email(db: Session, email: str) -> User | None:
@@ -27,6 +28,13 @@ def create_user(
     db.add(user)
 
     try:
+        db.flush()
+
+        # Tự động gán gói miễn phí mặc định cho tài khoản mới
+        free_plan = get_default_free_plan(db)
+        if free_plan is not None:
+            assign_plan_to_user(db, user_id=user.user_id, plan=free_plan)
+
         db.commit()
     except IntegrityError:
         # UNIQUE index trên email chặn trùng lặp, kể cả khi

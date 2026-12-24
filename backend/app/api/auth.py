@@ -1,11 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.core.security import (
-    create_access_token,
-    fake_password_check,
-    verify_password
-)
 from app.database.connection import get_db
 from app.dependencies.auth import get_current_user
 from app.models.user import User
@@ -15,7 +10,7 @@ from app.schemas.auth import (
     TokenResponse,
     UserResponse
 )
-from app.services.user_service import create_user, get_user_by_email
+from app.services import auth_service
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -25,14 +20,12 @@ def register(
     payload: RegisterRequest,
     db: Session = Depends(get_db)
 ):
-    user = create_user(
-        db=db,
+    return auth_service.register_user(
+        db,
         username=payload.username,
         email=payload.email,
         password=payload.password
     )
-
-    return user
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -40,30 +33,11 @@ def login(
     payload: LoginRequest,
     db: Session = Depends(get_db)
 ):
-    user = get_user_by_email(db, payload.email)
-
-    if user is None:
-        # Vẫn tốn thời gian băm để không lộ email nào tồn tại
-        fake_password_check(payload.password)
-
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Email hoặc mật khẩu không đúng"
-        )
-
-    if not verify_password(payload.password, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Email hoặc mật khẩu không đúng"
-        )
-
-    if user.status != "active":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Tài khoản đã bị khóa"
-        )
-
-    token = create_access_token(user.user_id, user.role)
+    user, token = auth_service.login_user(
+        db,
+        email=payload.email,
+        password=payload.password
+    )
 
     return {
         "access_token": token,

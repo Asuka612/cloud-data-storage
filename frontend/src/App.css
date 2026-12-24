@@ -43,6 +43,7 @@ button {
   flex-direction: column;
   padding: 28px 18px;
   z-index: 10;
+  overflow-y: auto;
 }
 
 .brand {
@@ -51,6 +52,8 @@ button {
   gap: 11px;
   padding: 0 8px;
   margin-bottom: 58px;
+  text-decoration: none;
+  color: inherit;
 }
 
 .brand-icon {
@@ -104,6 +107,16 @@ button {
   border-radius: 9px;
   font-size: 13px;
   font-weight: 500;
+  text-decoration: none;
+  border: none;
+  width: 100%;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.nav-item:not(.active):hover {
+  background: #f5f7fb;
+  color: #3479ed;
 }
 
 .nav-item > span {
@@ -278,6 +291,8 @@ button {
   color: #56647a;
   padding: 10px 15px;
   font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .refresh-button:hover {
@@ -421,6 +436,10 @@ button {
   transition: width 0.3s ease;
 }
 
+.progress-fill.over-quota {
+  background: linear-gradient(90deg, #ef4444, #dc2626);
+}
+
 .progress-info {
   display: flex;
   justify-content: space-between;
@@ -431,6 +450,28 @@ button {
 
 .progress-info strong {
   color: #3479ed;
+}
+
+.progress-info.over-quota strong {
+  color: #dc2626;
+}
+
+.over-quota-banner {
+  padding: 13px 16px;
+  border-radius: 10px;
+  background: #fff0f0;
+  border: 1px solid #ffd6d6;
+  color: #b91c1c;
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.over-quota-banner strong {
+  font-weight: 700;
 }
 
 
@@ -485,52 +526,58 @@ button {
     position: static;
     width: 100%;
     height: auto;
-    padding: 15px;
+    padding: 14px 15px;
+    border-right: 0;
+    border-bottom: 1px solid #e9edf4;
   }
 
   .brand {
-    margin-bottom: 20px;
+    margin-bottom: 12px;
   }
 
   .sidebar-label,
-  .sidebar-bottom {
+  .storage-mini {
     display: none;
   }
 
   .sidebar-nav {
     flex-direction: row;
     overflow-x: auto;
+    padding-bottom: 4px;
   }
 
   .nav-item {
     flex: 0 0 auto;
+    width: auto;
+    height: 38px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .sidebar-bottom {
+    margin-top: 10px;
+  }
+
+  .profile {
+    padding: 10px 4px 0;
   }
 
   .main-content {
     margin-left: 0;
-    padding: 23px 15px;
+    padding: 20px 15px;
   }
 
   .stats-grid {
     grid-template-columns: 1fr;
   }
 
-  .topbar h1 {
-    font-size: 23px;
+  .topbar {
+    gap: 12px;
   }
 
-
-.nav-item {
-  text-decoration: none;
-  border: none;
-  width: 100%;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.nav-item:not(.active):hover {
-  background: #f5f7fb;
-  color: #3479ed;
+  .topbar h1 {
+    font-size: 21px;
+  }
 }
 
 .page-content {
@@ -598,4 +645,116 @@ button {
 .primary-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}}
+}
+
+/* =========================================
+   SHARED TABLE & SEARCH (dùng chung Files + Admin)
+========================================= */
+
+.search-box {
+  width: 235px;
+  height: 37px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #e5eaf1;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #8794a7;
+  background: #fff;
+}
+
+.search-box span {
+  font-size: 20px;
+}
+
+.search-box input {
+  width: 100%;
+  outline: none;
+  border: 0;
+  font-size: 11px;
+  color: #26364d;
+  background: transparent;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 720px;
+}
+
+thead {
+  background: #f8faff;
+}
+
+th {
+  padding: 13px 17px;
+  text-align: left;
+  color: #8995a8;
+  font-size: 9px;
+  letter-spacing: 0.6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+td {
+  padding: 14px 17px;
+  border-top: 1px solid #eef1f6;
+  color: #65738a;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.format-tag {
+  display: inline-block;
+  background: #f1f5fb;
+  color: #64738a;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 10px;
+}
+
+.empty-state {
+  height: 155px;
+  text-align: center;
+  color: #98a3b3;
+}
+
+.empty-state strong,
+.empty-state span {
+  display: block;
+}
+
+.empty-state strong {
+  color: #52627a;
+  font-size: 12px;
+  margin: 8px 0 5px;
+}
+
+.empty-state span {
+  font-size: 11px;
+}
+
+.empty-icon {
+  font-size: 26px;
+}
+
+.table-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 22px;
+  border-top: 1px solid #eef1f6;
+  color: #98a3b3;
+  font-size: 10px;
+}
+
+@media (max-width: 760px) {
+  .search-box {
+    width: 100%;
+  }
+}

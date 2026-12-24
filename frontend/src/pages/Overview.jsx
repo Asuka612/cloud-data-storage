@@ -25,17 +25,31 @@ function StatisticsCards({ files, usage }) {
 }
 
 function StorageProgress({ usage }) {
-  const percentage = Math.min(usage?.usage_percentage || 0, 100);
+  const isOverQuota = Boolean(usage && usage.used_bytes > usage.quota_bytes);
+  const rawPct =
+    usage && usage.quota_bytes > 0
+      ? (usage.used_bytes / usage.quota_bytes) * 100
+      : usage?.usage_percentage || 0;
+  const barWidth = Math.min(100, rawPct);
+
   return (
     <section className="storage-card">
       <div className="storage-title">
         <div><h3>Không gian lưu trữ</h3><p>Theo dõi mức sử dụng dung lượng Cloud.</p></div>
-        <strong>{usage ? usage.quota : "—"} tổng cộng</strong>
+        <strong>{usage ? `${usage.used} / ${usage.quota}` : "—"}</strong>
       </div>
-      <div className="progress-track"><div className="progress-fill" style={{ width: `${percentage}%` }}></div></div>
-      <div className="progress-info">
-        <span>Đã sử dụng: <strong>{usage ? usage.used : "—"}</strong></span>
-        <strong>{percentage.toFixed(2)}%</strong>
+      <div className="progress-track">
+        <div
+          className={`progress-fill ${isOverQuota ? "over-quota" : ""}`}
+          style={{ width: `${barWidth}%` }}
+        ></div>
+      </div>
+      <div className={`progress-info ${isOverQuota ? "over-quota" : ""}`}>
+        <span>
+          Đã sử dụng: <strong>{usage ? usage.used : "—"}</strong>
+          {isOverQuota ? " (Vượt hạn mức)" : ""}
+        </span>
+        <strong>{rawPct.toFixed(2)}%</strong>
       </div>
     </section>
   );

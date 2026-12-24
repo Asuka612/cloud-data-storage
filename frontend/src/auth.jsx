@@ -39,8 +39,13 @@ export function AuthProvider({ children }) {
           headers: { Authorization: `Bearer ${token}` },
         });
 
-        if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
           if (!cancelled) clearSession();
+          return;
+        }
+
+        if (!response.ok) {
+          // Lỗi 5xx (vd MySQL tạm tắt): giữ phiên hiện tại để không bị văng ra ngoài
           return;
         }
 

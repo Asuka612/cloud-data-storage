@@ -14,14 +14,14 @@ from fastapi import (
     UploadFile
 )
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.config import DEFAULT_STORAGE_QUOTA_BYTES as STORAGE_QUOTA_BYTES
 from app.database.connection import get_db
 from app.dependencies.auth import get_current_user
 from app.models.file import File as FileModel
 from app.models.user import User
+from app.services.audit_service import record_audit_log
+from app.services.storage_service import format_bytes, get_user_quota_bytes, get_user_used_bytes
 from app.storage.silo_client import silo_client, S3_BUCKET
 
 
@@ -65,35 +65,29 @@ def upload_file(
         file_size = upload.file.tell()
         upload.file.seek(0)
 
-        # Kiểm tra dung lượng đang sử dụng của CHÍNH người dùng này
-        used_bytes = (
-            db.query(
-                func.coalesce(func.sum(FileModel.size_bytes), 0)
-            )
-            .filter(
-                FileModel.user_id == current_user.user_id,
-                FileModel.deleted_at.is_(None)
-            )
-            .scalar()
-        )
-
-        used_bytes = int(used_bytes or 0)
+        # Kiểm tra dung lượng đang sử dụng và hạn mức theo gói của CHÍNH người dùng này
+        used_bytes = get_user_used_bytes(db, current_user.user_id)
+        quota_bytes = get_user_quota_bytes(db, current_user.user_id)
 
         # Kiểm tra dung lượng còn lại
-        if used_bytes + file_size > STORAGE_QUOTA_BYTES:
+        if used_bytes + file_size > quota_bytes:
             remaining_bytes = max(
-                STORAGE_QUOTA_BYTES - used_bytes,
+                quota_bytes - used_bytes,
                 0
             )
 
             raise HTTPException(
                 status_code=413,
                 detail={
-                    "message": "Dung lượng lưu trữ không đủ!",
+                    "message": (
+                        f"Dung lượng lưu trữ đã vượt quá hạn mức "
+                        f"({format_bytes(used_bytes)} / {format_bytes(quota_bytes)}). "
+                        "Vui lòng xóa bớt tệp hoặc nâng cấp gói để tiếp tục tải lên."
+                    ),
                     "file_size_bytes": file_size,
                     "used_bytes": used_bytes,
                     "remaining_bytes": remaining_bytes,
-                    "quota_bytes": STORAGE_QUOTA_BYTES
+                    "quota_bytes": quota_bytes
                 }
             )
 
@@ -140,6 +134,15 @@ def upload_file(
             )
 
             db.add(new_file)
+            db.flush()
+            record_audit_log(
+                db,
+                actor_id=current_user.user_id,
+                action="file.upload",
+                resource_type="file",
+                resource_id=new_file.file_id,
+                detail={"file_name": new_file.file_name, "size_bytes": new_file.size_bytes},
+            )
             db.commit()
             db.refresh(new_file)
 
@@ -339,6 +342,16 @@ def delete_file(
             status_code=502,
             detail=f"Storage deletion failed: {str(error)}"
         ) from error
+
+    record_audit_log(
+        db,
+        actor_id=current_user.user_id,
+        action="file.delete",
+        resource_type="file",
+        resource_id=file_id,
+        detail={"file_name": file_record.file_name, "size_bytes": file_record.size_bytes},
+        commit=True,
+    )
 
     return {
         "message": "File deleted successfully",

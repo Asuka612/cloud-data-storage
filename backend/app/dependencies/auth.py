@@ -1,5 +1,6 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
@@ -62,3 +63,43 @@ def require_admin(
         )
 
     return current_user
+
+
+def require_admin_allow_db_down(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db)
+) -> None:
+    """Cho phép kiểm tra /system/health ngay cả khi MySQL đang tắt (fallback xác thực JWT)."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise _unauthorized("Thiếu token đăng nhập")
+
+    payload = decode_access_token(credentials.credentials)
+
+    if payload is None or not payload.get("sub"):
+        raise _unauthorized("Token không hợp lệ hoặc đã hết hạn")
+
+    try:
+        user = db.get(User, payload["sub"])
+    except SQLAlchemyError:
+        # CSDL đang mất kết nối: kiểm tra role từ JWT đã ký bằng JWT_SECRET
+        if payload.get("role") != "admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Chỉ quản trị viên mới được thực hiện chức năng này"
+            )
+        return
+
+    if user is None:
+        raise _unauthorized("Tài khoản không tồn tại")
+
+    if user.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản đã bị khóa"
+        )
+
+    if user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Chỉ quản trị viên mới được thực hiện chức năng này"
+        )
