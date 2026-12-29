@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-route
 import OverviewPage from "../pages/Overview";
 import FilesPage from "../pages/Files";
 import StoragePage from "../pages/Storage";
+import PlansPage from "../pages/Plans";
 import { useApiFetch, useAuth } from "../authContext";
 import { getErrorMessage } from "../utils";
 
@@ -21,6 +22,11 @@ const USER_PAGE_INFO = {
     breadcrumb: "Không gian làm việc / Dung lượng",
     title: "Quản lý dung lượng",
     description: "Theo dõi và kiểm tra không gian lưu trữ của hệ thống.",
+  },
+  "/plans": {
+    breadcrumb: "Không gian làm việc / Gói dịch vụ",
+    title: "Gói dịch vụ",
+    description: "Xem các gói lưu trữ và chọn gói phù hợp với nhu cầu của bạn.",
   },
 };
 
@@ -64,6 +70,14 @@ function UserSidebar() {
         >
           <span>◫</span>
           Dung lượng
+        </NavLink>
+
+        <NavLink
+          to="/plans"
+          className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+        >
+          <span>◈</span>
+          Gói dịch vụ
         </NavLink>
       </nav>
 
@@ -284,7 +298,11 @@ export default function UserLayout() {
             <div>
               <strong>Dung lượng lưu trữ đã vượt quá hạn mức ({usage.used} / {usage.quota}).</strong>{" "}
               Các tệp cũ vẫn được giữ nguyên và có thể tải xuống, nhưng bạn không thể tải thêm tệp
-              mới cho đến khi xóa bớt tệp hoặc nâng cấp gói dịch vụ.
+              mới cho đến khi xóa bớt tệp hoặc{" "}
+              <Link to="/plans" className="text-link">
+                nâng cấp gói dịch vụ
+              </Link>
+              .
             </div>
           </div>
         )}
@@ -318,6 +336,16 @@ export default function UserLayout() {
           <Route
             path="/storage"
             element={<StoragePage files={files} usage={usage} />}
+          />
+          <Route
+            path="/plans"
+            element={
+              <PlansPage
+                usage={usage}
+                onNotify={setMessage}
+                onPlanChanged={loadData}
+              />
+            }
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

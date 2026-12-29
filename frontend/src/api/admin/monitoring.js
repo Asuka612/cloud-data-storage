@@ -1,16 +1,15 @@
-// Map 1:1 với backend/app/api/admin/monitoring.py
+// Đường dẫn gốc của các API giám sát hệ thống (khớp 1:1 với backend/app/api/admin/monitoring.py)
 const BASE = "/api/admin";
 
 export function createMonitoringApi(request) {
   return {
-    // GET /api/admin/stats -> SystemStatsResponse
+    // Lấy số liệu thống kê tổng quan hệ thống (người dùng, tệp, dung lượng, doanh thu...)
     getSystemStats: () => request("GET", `${BASE}/stats`),
 
-    // GET /api/admin/system/health -> SystemHealthResponse
+    // Kiểm tra tình trạng sức khỏe hệ thống (kết nối CSDL MySQL và kho lưu trữ MinIO)
     getSystemHealth: () => request("GET", `${BASE}/system/health`),
 
-    // GET /api/admin/audit-logs -> Page[AuditLogItem]
-    // query: action, resource_type, actor_id, date_from, date_to, skip, limit
+    // Lấy danh sách nhật ký thao tác quản trị (lọc theo hành động, loại tài nguyên, người thực hiện, khoảng ngày, phân trang)
     listAuditLogs: (query) => request("GET", `${BASE}/audit-logs`, { query }),
   };
 }

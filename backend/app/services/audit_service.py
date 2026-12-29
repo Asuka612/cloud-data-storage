@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.models.audit_log import AuditLog
 
 
+# Ghi lại một dòng nhật ký thao tác quản trị (ai thực hiện, hành động gì, tác động lên tài nguyên nào và chi tiết)
 def record_audit_log(
     db: Session,
     *,
@@ -16,6 +17,7 @@ def record_audit_log(
     detail: dict[str, Any] | str | None = None,
     commit: bool = False
 ) -> AuditLog:
+    # Nếu chi tiết là từ điển (dict) thì chuyển thành chuỗi JSON tiếng Việt để lưu vào CSDL
     if isinstance(detail, dict):
         serialized_detail = json.dumps(detail, ensure_ascii=False, default=str)
     else:

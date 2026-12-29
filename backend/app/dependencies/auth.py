@@ -36,8 +36,6 @@ def get_current_user(
     if not user_id:
         raise _unauthorized("Token không hợp lệ")
 
-    # Luôn kiểm tra lại trạng thái trong DB: token còn hạn nhưng
-    # tài khoản đã bị khóa thì phải chặn ngay
     user = db.get(User, user_id)
 
     if user is None:

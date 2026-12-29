@@ -6,6 +6,7 @@ import AdminPlans from "../pages/admin/AdminPlans";
 import AdminBilling from "../pages/admin/AdminBilling";
 import { useAuth } from "../authContext";
 
+// Thông tin tiêu đề, đường dẫn điều hướng và mô tả tương ứng với từng trang con trong khu vực quản trị
 const ADMIN_PAGE_INFO = {
   "/admin": {
     breadcrumb: "Quản trị hệ thống / Tổng quan",
@@ -29,6 +30,7 @@ const ADMIN_PAGE_INFO = {
   },
 };
 
+// Thanh menu điều hướng bên trái dành riêng cho quản trị viên
 function AdminSidebar() {
   const { user, logout } = useAuth();
   const initial = (user?.username || "A").trim().charAt(0).toUpperCase();
@@ -105,9 +107,12 @@ function AdminSidebar() {
   );
 }
 
+// Bố cục chính của toàn bộ khu vực quản trị (thanh bên, thanh tiêu đề, thông báo và định tuyến các trang con)
 export default function AdminLayout() {
   const location = useLocation();
+  // Biến đếm kích hoạt tải lại dữ liệu ở các trang con khi bấm nút "Làm mới"
   const [refreshTick, setRefreshTick] = useState(0);
+  // Thông báo thành công/lỗi hiển thị tạm ở đầu trang
   const [notice, setNotice] = useState(null);
 
   const currentPage = ADMIN_PAGE_INFO[location.pathname] || ADMIN_PAGE_INFO["/admin"];

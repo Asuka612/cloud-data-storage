@@ -23,14 +23,16 @@ from app.services.billing_service import get_total_revenue
 from app.services.storage_service import active_subscription_filter, format_bytes
 from app.storage.silo_client import check_storage_connection
 
+# Giới hạn số người dùng đứng đầu bảng xếp hạng dung lượng và khung thời gian tính người dùng mới
 TOP_STORAGE_USERS_LIMIT = 5
 NEW_USER_WINDOW_DAYS = 7
 
 
 # -----------------------------------------------------
-# Thống kê tổng quan
+# Thống kê tổng quan hệ thống
 # -----------------------------------------------------
 
+# Hàm tiện ích đếm số bản ghi theo một cột và các điều kiện lọc tùy chọn
 def _count(db: Session, column, *conditions) -> int:
     query = db.query(func.count(column))
 
@@ -40,6 +42,7 @@ def _count(db: Session, column, *conditions) -> int:
     return int(query.scalar() or 0)
 
 
+# Lấy danh sách top người dùng sử dụng nhiều dung lượng lưu trữ nhất
 def _top_storage_users(db: Session) -> list[TopStorageUserItem]:
     used_sum = func.coalesce(func.sum(FileModel.size_bytes), 0)
 
@@ -72,6 +75,7 @@ def _top_storage_users(db: Session) -> list[TopStorageUserItem]:
     ]
 
 
+# Tổng hợp toàn bộ số liệu thống kê cho bảng điều khiển quản trị (người dùng, tệp, gói, hóa đơn, doanh thu)
 def get_system_stats(db: Session) -> SystemStatsResponse:
     new_user_since = datetime.utcnow() - timedelta(days=NEW_USER_WINDOW_DAYS)
 
@@ -105,6 +109,7 @@ def get_system_stats(db: Session) -> SystemStatsResponse:
 # Kiểm tra sức khỏe hệ thống
 # -----------------------------------------------------
 
+# Chạy hàm kiểm tra một thành phần (CSDL hoặc kho lưu trữ) và đo thời gian phản hồi (ms)
 def _check_component(check, ok_detail: str | None, error_prefix: str) -> ComponentHealth:
     started = time.perf_counter()
 
@@ -123,6 +128,7 @@ def _check_component(check, ok_detail: str | None, error_prefix: str) -> Compone
     )
 
 
+# Kiểm tra đồng thời tình trạng kết nối CSDL và kho lưu trữ đám mây (healthy nếu cả 2 ổn, ngược lại degraded)
 def get_system_health() -> SystemHealthResponse:
     database = _check_component(
         check_database_connection,
@@ -147,9 +153,10 @@ def get_system_health() -> SystemHealthResponse:
 
 
 # -----------------------------------------------------
-# Nhật ký hoạt động
+# Nhật ký hoạt động quản trị (Audit Logs)
 # -----------------------------------------------------
 
+# Lấy danh sách nhật ký thao tác quản trị (hỗ trợ tìm kiếm, lọc theo loại tài nguyên, người thao tác, khoảng ngày)
 def list_audit_logs(
     db: Session,
     *,

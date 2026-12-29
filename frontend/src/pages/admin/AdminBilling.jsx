@@ -7,8 +7,10 @@ import Modal from "./components/Modal";
 import PaginationBar from "./components/PaginationBar";
 import "./Admin.css";
 
+// Số bản ghi hiển thị trên mỗi trang trong các bảng hóa đơn, giao dịch, đăng ký
 const PAGE_LIMIT = 15;
 
+// Danh sách 4 thẻ (tab) quản lý tài chính của khu vực quản trị
 const TABS = [
   { key: "revenue", label: "Doanh thu" },
   { key: "invoices", label: "Hóa đơn" },
@@ -16,6 +18,7 @@ const TABS = [
   { key: "subscriptions", label: "Đăng ký gói" },
 ];
 
+// Định dạng đối tượng Date thành chuỗi YYYY-MM-DD cho ô chọn ngày
 function toLocalDateInput(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -23,6 +26,7 @@ function toLocalDateInput(date) {
   return `${year}-${month}-${day}`;
 }
 
+// Tính khoảng ngày nhanh theo mốc chọn sẵn: 7 ngày qua, tháng này, năm nay hoặc toàn thời gian
 function getPresetRange(presetKey) {
   const today = new Date();
   const to = toLocalDateInput(today);
@@ -46,6 +50,7 @@ function getPresetRange(presetKey) {
   return { date_from: "", date_to: "" };
 }
 
+// Bao dấu ngoặc kép an toàn cho từng ô dữ liệu khi xuất tệp CSV
 function csvCell(value) {
   const text = String(value ?? "");
   if (/[",\r\n]/.test(text)) {
@@ -54,6 +59,7 @@ function csvCell(value) {
   return text;
 }
 
+// Tạo nội dung tệp báo cáo doanh thu CSV (tổng quan, theo gói, theo tháng và chi tiết giao dịch)
 function buildRevenueCsv({ revenue, payments, dateFrom, dateTo }) {
   const rows = [];
   const periodLabel =
@@ -128,10 +134,14 @@ function buildRevenueCsv({ revenue, payments, dateFrom, dateTo }) {
   return "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
 }
 
+// Trang Hóa đơn & Doanh thu: quản lý báo cáo doanh thu, hóa đơn, giao dịch thanh toán và lượt đăng ký gói
 export default function AdminBilling({ refreshTick, onNotify }) {
   const { billing, plans: plansApi } = useAdminApi();
   const [activeTab, setActiveTab] = useState("revenue");
   const [planOptions, setPlanOptions] = useState([]);
+  const [localTick, setLocalTick] = useState(0);
+  const [actingSubId, setActingSubId] = useState(null);
+  const effectiveRefresh = refreshTick + localTick;
 
   // State tab Doanh thu (GET /api/admin/revenue)
   const [revDates, setRevDates] = useState({ date_from: "", date_to: "" });
@@ -210,7 +220,7 @@ export default function AdminBilling({ refreshTick, onNotify }) {
     return () => {
       cancelled = true;
     };
-  }, [activeTab, billing, revDates, refreshTick, onNotify]);
+  }, [activeTab, billing, revDates, effectiveRefresh, onNotify]);
 
   // Tải hóa đơn
   useEffect(() => {
@@ -251,7 +261,7 @@ export default function AdminBilling({ refreshTick, onNotify }) {
     invFilters.date_from,
     invFilters.date_to,
     invFilters.skip,
-    refreshTick,
+    effectiveRefresh,
     onNotify,
   ]);
 
@@ -296,7 +306,7 @@ export default function AdminBilling({ refreshTick, onNotify }) {
     payFilters.date_from,
     payFilters.date_to,
     payFilters.skip,
-    refreshTick,
+    effectiveRefresh,
     onNotify,
   ]);
 
@@ -329,14 +339,54 @@ export default function AdminBilling({ refreshTick, onNotify }) {
     return () => {
       cancelled = true;
     };
-  }, [activeTab, billing, subFilters, refreshTick, onNotify]);
+  }, [activeTab, billing, subFilters, effectiveRefresh, onNotify]);
 
+  // Duyệt lượt đăng ký gói đang chờ xử lý (kích hoạt gói + đánh dấu hóa đơn đã thanh toán + ghi giao dịch)
+  const handleApproveSub = async ({ subscription_id: subId, email, plan_name: planName }) => {
+    const ok = window.confirm(
+      `Duyệt yêu cầu nâng cấp gói "${planName}" cho "${email}"?\n\nHệ thống sẽ kích hoạt gói ngay, đánh dấu hóa đơn đã thanh toán và ghi nhận giao dịch thành công.`
+    );
+    if (!ok) return;
+
+    setActingSubId(subId);
+    try {
+      await billing.approveSubscription(subId);
+      onNotify({ type: "success", text: `Đã duyệt gói ${planName} cho ${email}.` });
+      setLocalTick((t) => t + 1);
+    } catch (error) {
+      onNotify({ type: "error", text: `Không thể duyệt yêu cầu: ${error.message}` });
+    } finally {
+      setActingSubId(null);
+    }
+  };
+
+  // Hủy lượt đăng ký gói đang chờ xử lý (kèm hủy hóa đơn chờ liên quan nếu có)
+  const handleCancelSub = async ({ subscription_id: subId, email, plan_name: planName }) => {
+    const ok = window.confirm(
+      `Hủy yêu cầu đăng ký gói "${planName}" của "${email}"?\n\nHóa đơn chờ thanh toán liên quan (nếu có) cũng sẽ chuyển sang "Đã hủy".`
+    );
+    if (!ok) return;
+
+    setActingSubId(subId);
+    try {
+      await billing.cancelSubscription(subId);
+      onNotify({ type: "success", text: `Đã hủy yêu cầu gói ${planName} của ${email}.` });
+      setLocalTick((t) => t + 1);
+    } catch (error) {
+      onNotify({ type: "error", text: `Không thể hủy yêu cầu: ${error.message}` });
+    } finally {
+      setActingSubId(null);
+    }
+  };
+
+  // Áp dụng nhanh khoảng thời gian chọn sẵn cho báo cáo doanh thu
   const applyRevenuePreset = (presetKey) => {
     setLoadingRev(true);
     setActivePreset(presetKey);
     setRevDates(getPresetRange(presetKey));
   };
 
+  // Tải danh sách giao dịch trong kỳ và xuất báo cáo doanh thu thành tệp CSV tải về máy
   const handleExportCsv = async () => {
     setExportingCsv(true);
 
@@ -768,13 +818,35 @@ export default function AdminBilling({ refreshTick, onNotify }) {
                       <td>{formatDate(inv.due_at)}</td>
                       <td><StatusBadge value={inv.status} /></td>
                       <td>
-                        <button
-                          type="button"
-                          className="admin-btn"
-                          onClick={() => openInvoiceDetail(inv.invoice_id)}
-                        >
-                          Chi tiết
-                        </button>
+                        <div className="admin-btn-group">
+                          <button
+                            type="button"
+                            className="admin-btn"
+                            onClick={() => openInvoiceDetail(inv.invoice_id)}
+                          >
+                            Chi tiết
+                          </button>
+                          {inv.status === "pending" && (
+                            <>
+                              <button
+                                type="button"
+                                className="admin-btn success"
+                                disabled={actingSubId === inv.subscription_id}
+                                onClick={() => handleApproveSub(inv)}
+                              >
+                                {actingSubId === inv.subscription_id ? "Đang xử lý..." : "Duyệt"}
+                              </button>
+                              <button
+                                type="button"
+                                className="admin-btn danger"
+                                disabled={actingSubId === inv.subscription_id}
+                                onClick={() => handleCancelSub(inv)}
+                              >
+                                Hủy
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -984,14 +1056,15 @@ export default function AdminBilling({ refreshTick, onNotify }) {
                   <th>NGÀY BẮT ĐẦU</th>
                   <th>NGÀY HẾT HẠN</th>
                   <th>TRẠNG THÁI</th>
+                  <th>THAO TÁC</th>
                 </tr>
               </thead>
               <tbody>
                 {loadingSub ? (
-                  <tr><td colSpan="6" className="empty-state">Đang tải danh sách đăng ký...</td></tr>
+                  <tr><td colSpan="7" className="empty-state">Đang tải danh sách đăng ký...</td></tr>
                 ) : subPage.items.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="empty-state">
+                    <td colSpan="7" className="empty-state">
                       <strong>Chưa có lượt đăng ký gói nào</strong>
                       <span>Các gói người dùng đăng ký sẽ hiển thị tại đây.</span>
                     </td>
@@ -1010,6 +1083,30 @@ export default function AdminBilling({ refreshTick, onNotify }) {
                       <td>{formatDate(sub.start_at)}</td>
                       <td>{formatDate(sub.end_at)}</td>
                       <td><StatusBadge value={sub.status} /></td>
+                      <td>
+                        {sub.status === "pending" ? (
+                          <div className="admin-btn-group">
+                            <button
+                              type="button"
+                              className="admin-btn success"
+                              disabled={actingSubId === sub.subscription_id}
+                              onClick={() => handleApproveSub(sub)}
+                            >
+                              {actingSubId === sub.subscription_id ? "Đang xử lý..." : "Duyệt"}
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-btn danger"
+                              disabled={actingSubId === sub.subscription_id}
+                              onClick={() => handleCancelSub(sub)}
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                     </tr>
                   ))
                 )}

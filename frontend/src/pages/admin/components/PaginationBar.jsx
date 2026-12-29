@@ -1,5 +1,6 @@
-// Map 1:1 với Page[T] { total, skip, limit, items } của backend
+// Thanh phân trang khớp 1:1 với cấu trúc Page[T] { total, skip, limit, items } của backend
 export default function PaginationBar({ total, skip, limit, onChange }) {
+  // Tính trang hiện tại, tổng số trang và khoảng bản ghi đang hiển thị (từ dòng ... đến dòng ...)
   const currentPage = Math.floor(skip / limit) + 1;
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const from = total === 0 ? 0 : skip + 1;

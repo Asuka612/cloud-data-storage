@@ -23,9 +23,10 @@ from app.services.storage_service import active_subscription_filter, format_byte
 
 
 # -----------------------------------------------------
-# Helpers
+# Các hàm hỗ trợ (Helpers)
 # -----------------------------------------------------
 
+# Tìm gói dịch vụ chưa bị xóa mềm theo mã gói; nếu không có thì báo lỗi 404
 def get_plan_or_404(db: Session, plan_id: str) -> Plan:
     plan = (
         db.query(Plan)
@@ -42,6 +43,7 @@ def get_plan_or_404(db: Session, plan_id: str) -> Plan:
     return plan
 
 
+# Đếm số người dùng đang đăng ký hoạt động theo từng mã gói dịch vụ
 def count_active_subscribers(db: Session, plan_ids: list[str]) -> dict[str, int]:
     if not plan_ids:
         return {}
@@ -56,6 +58,7 @@ def count_active_subscribers(db: Session, plan_ids: list[str]) -> dict[str, int]
     return {plan_id: int(count or 0) for plan_id, count in rows}
 
 
+# Chuyển đổi bản ghi gói dịch vụ (ORM) sang khuôn mẫu phản hồi PlanResponse
 def to_plan_response(plan: Plan, subscriber_count: int = 0) -> PlanResponse:
     return PlanResponse(
         plan_id=plan.plan_id,
@@ -73,6 +76,7 @@ def to_plan_response(plan: Plan, subscriber_count: int = 0) -> PlanResponse:
     )
 
 
+# Tạo đối tượng PlanResponse kèm theo số lượng người đăng ký hiện tại của gói
 def _plan_response_with_count(db: Session, plan: Plan) -> PlanResponse:
     counts = count_active_subscribers(db, [plan.plan_id])
     return to_plan_response(plan, counts.get(plan.plan_id, 0))
@@ -112,9 +116,10 @@ def _has_historical_references(db: Session, plan_id: str) -> bool:
 
 
 # -----------------------------------------------------
-# Queries
+# Các hàm truy vấn dữ liệu (Queries)
 # -----------------------------------------------------
 
+# Lấy danh sách gói dịch vụ (lọc theo trạng thái kích hoạt và từ khóa tìm kiếm, sắp xếp theo giá tăng dần)
 def list_plans(db: Session, *, is_active: bool | None, search: str | None) -> PlanListResponse:
     query = db.query(Plan).filter(Plan.deleted_at.is_(None))
 
@@ -133,6 +138,7 @@ def list_plans(db: Session, *, is_active: bool | None, search: str | None) -> Pl
     return PlanListResponse(total=len(items), items=items)
 
 
+# Lấy thông tin chi tiết một gói dịch vụ theo mã gói
 def get_plan_detail(db: Session, plan_id: str) -> PlanResponse:
     return _plan_response_with_count(db, get_plan_or_404(db, plan_id))
 
@@ -183,9 +189,10 @@ def check_plan_quota_impact(
 
 
 # -----------------------------------------------------
-# Commands
+# Các hàm thay đổi dữ liệu (Commands)
 # -----------------------------------------------------
 
+# Tạo gói dịch vụ mới, kiểm tra trùng tên và ghi nhật ký thao tác
 def create_plan(db: Session, *, admin: User, payload: PlanCreateRequest) -> PlanResponse:
     plan = Plan(**payload.model_dump())
     db.add(plan)
@@ -211,6 +218,7 @@ def create_plan(db: Session, *, admin: User, payload: PlanCreateRequest) -> Plan
     return to_plan_response(plan, 0)
 
 
+# Cập nhật thông tin gói dịch vụ (gói mặc định luôn giữ giá 0, chu kỳ miễn phí và đang hoạt động)
 def update_plan(
     db: Session,
     *,
@@ -261,6 +269,7 @@ def update_plan(
     return _plan_response_with_count(db, plan)
 
 
+# Bật hoặc ngừng cung cấp gói dịch vụ (không cho phép ngừng gói mặc định)
 def update_plan_status(db: Session, *, admin: User, plan_id: str, is_active: bool) -> PlanResponse:
     plan = get_plan_or_404(db, plan_id)
 
@@ -288,6 +297,7 @@ def update_plan_status(db: Session, *, admin: User, plan_id: str, is_active: boo
     return _plan_response_with_count(db, plan)
 
 
+# Xóa gói dịch vụ: chặn nếu là gói mặc định/đang có người dùng; xóa mềm nếu có lịch sử giao dịch, ngược lại xóa cứng
 def delete_plan(db: Session, *, admin: User, plan_id: str) -> PlanDeleteResponse:
     plan = get_plan_or_404(db, plan_id)
 

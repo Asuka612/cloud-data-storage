@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 
+// Hộp thoại nổi (Modal) dùng chung cho các thao tác xem chi tiết, chỉnh sửa và xác nhận trong trang quản trị
 export default function Modal({ title, wide = false, onClose, footer, children }) {
+  // Cho phép nhấn phím Esc để đóng nhanh hộp thoại
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key === "Escape") onClose();

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.schemas.auth import _check_password_bytes
 
 
+# Thông tin tóm tắt một người dùng trong danh sách quản trị
 class AdminUserItem(BaseModel):
     user_id: str
     username: str
@@ -19,6 +20,7 @@ class AdminUserItem(BaseModel):
     active_plan_name: str | None = None
 
 
+# Thông tin tóm tắt một tệp gần đây của người dùng
 class AdminUserFileItem(BaseModel):
     file_id: str
     file_name: str
@@ -29,6 +31,7 @@ class AdminUserFileItem(BaseModel):
     model_config = {"from_attributes": True}
 
 
+# Thông tin gói đăng ký đang hoạt động của người dùng
 class AdminUserActiveSubscription(BaseModel):
     subscription_id: str
     plan_id: str
@@ -39,6 +42,7 @@ class AdminUserActiveSubscription(BaseModel):
     end_at: datetime | None
 
 
+# Dữ liệu chi tiết đầy đủ của một người dùng (kèm dung lượng đã dùng/còn lại, gói hiện tại và danh sách tệp gần đây)
 class AdminUserDetailResponse(BaseModel):
     user_id: str
     username: str
@@ -59,6 +63,7 @@ class AdminUserDetailResponse(BaseModel):
     recent_files: list[AdminUserFileItem]
 
 
+# Dữ liệu yêu cầu đặt lại mật khẩu người dùng (tối thiểu 8 ký tự, tối đa 72 byte)
 class AdminResetPasswordRequest(BaseModel):
     new_password: str = Field(min_length=8, max_length=72)
 
@@ -68,5 +73,6 @@ class AdminResetPasswordRequest(BaseModel):
         return _check_password_bytes(value)
 
 
+# Dữ liệu yêu cầu gán hoặc chuyển đổi gói dịch vụ cho người dùng
 class AdminAssignPlanRequest(BaseModel):
     plan_id: str = Field(min_length=1, max_length=36)

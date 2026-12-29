@@ -14,9 +14,11 @@ from app.schemas.monitoring import (
 )
 from app.services import monitoring_service
 
+# Bộ định tuyến giám sát hệ thống, thống kê tổng quan và nhật ký thao tác (Audit Logs)
 router = APIRouter(tags=["Admin - Monitoring"])
 
 
+# Lấy số liệu thống kê tổng quan hệ thống (tổng người dùng, dung lượng lưu trữ, tệp, doanh thu...)
 @router.get("/stats", response_model=SystemStatsResponse, dependencies=[Depends(require_admin)])
 def get_system_stats(
     db: Session = Depends(get_db)
@@ -24,6 +26,8 @@ def get_system_stats(
     return monitoring_service.get_system_stats(db)
 
 
+# Kiểm tra tình trạng hoạt động (sức khỏe) của hệ thống: CSDL MySQL, kho lưu trữ MinIO...
+# Dùng require_admin_allow_db_down để vẫn kiểm tra được ngay cả khi CSDL đang mất kết nối
 @router.get(
     "/system/health",
     response_model=SystemHealthResponse,
@@ -33,6 +37,7 @@ def get_system_health():
     return monitoring_service.get_system_health()
 
 
+# Lấy danh sách nhật ký thao tác quản trị (lọc theo hành động, loại tài nguyên, người thực hiện, khoảng thời gian)
 @router.get("/audit-logs", response_model=Page[AuditLogItem], dependencies=[Depends(require_admin)])
 def list_audit_logs(
     action: str | None = Query(default=None),

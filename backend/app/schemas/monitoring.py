@@ -4,6 +4,7 @@ from decimal import Decimal
 from pydantic import BaseModel
 
 
+# Thông tin một người dùng thuộc nhóm sử dụng dung lượng lưu trữ nhiều nhất
 class TopStorageUserItem(BaseModel):
     user_id: str
     username: str
@@ -13,6 +14,7 @@ class TopStorageUserItem(BaseModel):
     used_formatted: str
 
 
+# Số liệu thống kê tổng quan hệ thống hiển thị trên bảng điều khiển quản trị
 class SystemStatsResponse(BaseModel):
     total_users: int
     active_users: int
@@ -32,12 +34,14 @@ class SystemStatsResponse(BaseModel):
     top_storage_users: list[TopStorageUserItem]
 
 
+# Tình trạng sức khỏe của từng thành phần hệ thống (trạng thái, độ trễ ms, chi tiết)
 class ComponentHealth(BaseModel):
     status: str
     latency_ms: float
     detail: str
 
 
+# Kết quả kiểm tra sức khỏe tổng thể hệ thống (CSDL và kho lưu trữ đám mây)
 class SystemHealthResponse(BaseModel):
     status: str
     checked_at: datetime
@@ -45,6 +49,7 @@ class SystemHealthResponse(BaseModel):
     storage: ComponentHealth
 
 
+# Một dòng nhật ký thao tác quản trị (ai làm, làm gì, lên tài nguyên nào, vào lúc nào)
 class AuditLogItem(BaseModel):
     log_id: str
     actor_id: str | None

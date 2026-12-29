@@ -8,8 +8,10 @@ import Modal from "./components/Modal";
 import PaginationBar from "./components/PaginationBar";
 import "./Admin.css";
 
+// Số người dùng hiển thị trên mỗi trang
 const PAGE_LIMIT = 15;
 
+// Lấy tên hiển thị ưu tiên từ username, nếu trống thì lấy phần trước @ của email
 function getDisplayName(user) {
   const name = (user?.username || "").trim();
   if (name) return name;
@@ -18,6 +20,7 @@ function getDisplayName(user) {
   return emailPrefix || "Chưa cập nhật";
 }
 
+// Tạo mật khẩu ngẫu nhiên mạnh (đủ chữ hoa, chữ thường, số và ký tự đặc biệt) dùng Web Crypto API
 function generateStrongPassword(length = 12) {
   const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   const lower = "abcdefghijkmnopqrstuvwxyz";
@@ -46,6 +49,7 @@ function generateStrongPassword(length = 12) {
   return chars.join("");
 }
 
+// Trang Quản lý người dùng: tìm kiếm, xem chi tiết, khóa/mở khóa, đổi vai trò, đặt lại mật khẩu và đổi gói
 export default function AdminUsers({ refreshTick, onNotify }) {
   const { users: usersApi, plans: plansApi } = useAdminApi();
   const { user: currentAdmin } = useAuth();
@@ -150,11 +154,13 @@ export default function AdminUsers({ refreshTick, onNotify }) {
     };
   }, [openMenu]);
 
+  // Cập nhật bộ lọc tìm kiếm/vai trò/trạng thái và quay lại trang đầu
   const updateFilter = (patch) => {
     setLoading(true);
     setFilters((prev) => ({ ...prev, ...patch, skip: 0 }));
   };
 
+  // Mở hoặc đóng menu thao tác nhanh "⋮" và tự tính vị trí để không tràn khỏi màn hình
   const toggleRowMenu = (event, item) => {
     event.stopPropagation();
 
@@ -173,6 +179,7 @@ export default function AdminUsers({ refreshTick, onNotify }) {
     setOpenMenu({ user: item, top, left });
   };
 
+  // Mở hộp thoại xem chi tiết một người dùng (gọi API lấy dung lượng, gói và tệp gần đây)
   const openDetail = async (userId) => {
     setDetailModal({ open: true, loading: true, data: null });
 
@@ -185,6 +192,7 @@ export default function AdminUsers({ refreshTick, onNotify }) {
     }
   };
 
+  // Xử lý khóa hoặc mở khóa tài khoản người dùng sau khi xác nhận
   const handleToggleStatus = async (item) => {
     const nextStatus = item.status === "active" ? "locked" : "active";
     const actionLabel = nextStatus === "locked" ? "khóa" : "mở khóa";
@@ -209,6 +217,7 @@ export default function AdminUsers({ refreshTick, onNotify }) {
     }
   };
 
+  // Xử lý cấp quyền quản trị viên hoặc hạ về người dùng thường
   const handleToggleRole = async (item) => {
     setOpenMenu(null);
     const nextRole = item.role === "admin" ? "user" : "admin";
@@ -234,6 +243,7 @@ export default function AdminUsers({ refreshTick, onNotify }) {
     }
   };
 
+  // Mở hộp thoại đặt lại mật khẩu cho người dùng được chọn
   const openResetModal = (item) => {
     setOpenMenu(null);
     setResetModal({
@@ -259,6 +269,7 @@ export default function AdminUsers({ refreshTick, onNotify }) {
     });
   };
 
+  // Sinh mật khẩu mạnh ngẫu nhiên và hiển thị sẵn trên ô nhập
   const handleGeneratePassword = () => {
     const generated = generateStrongPassword(12);
     setResetModal((prev) => ({
@@ -269,6 +280,7 @@ export default function AdminUsers({ refreshTick, onNotify }) {
     }));
   };
 
+  // Sao chép mật khẩu mới vào bộ nhớ tạm (clipboard)
   const handleCopyPassword = async () => {
     if (!resetModal.password) return;
     try {

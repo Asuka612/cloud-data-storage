@@ -20,19 +20,22 @@ from app.services.audit_service import record_audit_log
 from app.services.storage_service import (
     active_subscription_filter,
     assign_plan_to_user,
+    cancel_pending_orders,
     format_bytes,
     get_user_active_subscription,
     get_user_quota_bytes,
     get_user_used_bytes,
 )
 
+# Số lượng tệp tải lên gần nhất hiển thị trong trang chi tiết người dùng
 RECENT_FILES_LIMIT = 10
 
 
 # -----------------------------------------------------
-# Helpers
+# Các hàm hỗ trợ (Helpers)
 # -----------------------------------------------------
 
+# Tìm người dùng theo mã ID; nếu không tồn tại thì báo lỗi 404
 def get_user_or_404(db: Session, user_id: str) -> User:
     user = db.get(User, user_id)
 
@@ -45,6 +48,7 @@ def get_user_or_404(db: Session, user_id: str) -> User:
     return user
 
 
+# Đếm số quản trị viên đang hoạt động trong hệ thống
 def count_active_admins(db: Session) -> int:
     return int(
         db.query(func.count(User.user_id))
@@ -53,6 +57,7 @@ def count_active_admins(db: Session) -> int:
     )
 
 
+# Kiểm tra người dùng này có phải là quản trị viên hoạt động cuối cùng hay không
 def _is_last_active_admin(db: Session, user: User) -> bool:
     return (
         user.role == "admin"
@@ -96,9 +101,10 @@ def _active_plan_by_user(db: Session, user_ids: list[str]) -> dict[str, tuple[st
 
 
 # -----------------------------------------------------
-# Queries
+# Các hàm truy vấn dữ liệu (Queries)
 # -----------------------------------------------------
 
+# Lấy danh sách người dùng có lọc (tìm kiếm tên/email, vai trò, trạng thái) và phân trang
 def list_users(
     db: Session,
     *,
@@ -161,6 +167,7 @@ def list_users(
     )
 
 
+# Lấy thông tin chi tiết một người dùng: dung lượng đã dùng/còn lại, gói đang dùng và 10 tệp gần nhất
 def get_user_detail(db: Session, user_id: str) -> AdminUserDetailResponse:
     user = get_user_or_404(db, user_id)
 
@@ -218,9 +225,10 @@ def get_user_detail(db: Session, user_id: str) -> AdminUserDetailResponse:
 
 
 # -----------------------------------------------------
-# Commands
+# Các hàm thay đổi dữ liệu (Commands)
 # -----------------------------------------------------
 
+# Khóa hoặc mở khóa tài khoản người dùng (chặn tự khóa mình hoặc khóa quản trị viên cuối cùng)
 def update_user_status(db: Session, *, admin: User, user_id: str, new_status: str) -> User:
     user = get_user_or_404(db, user_id)
 
@@ -255,6 +263,7 @@ def update_user_status(db: Session, *, admin: User, user_id: str, new_status: st
     return user
 
 
+# Thay đổi vai trò người dùng giữa user và admin (chặn tự hạ quyền hoặc hạ quyền quản trị viên cuối cùng)
 def update_user_role(db: Session, *, admin: User, user_id: str, new_role: str) -> User:
     user = get_user_or_404(db, user_id)
 
@@ -289,6 +298,7 @@ def update_user_role(db: Session, *, admin: User, user_id: str, new_role: str) -
     return user
 
 
+# Đặt lại mật khẩu mới (đã băm bảo mật) cho người dùng và ghi nhật ký thao tác
 def reset_user_password(db: Session, *, admin: User, user_id: str, new_password: str) -> User:
     user = get_user_or_404(db, user_id)
     user.password_hash = hash_password(new_password)
@@ -307,6 +317,7 @@ def reset_user_password(db: Session, *, admin: User, user_id: str, new_password:
     return user
 
 
+# Gán hoặc đổi gói dịch vụ đang hoạt động cho người dùng và ghi nhật ký thao tác
 def assign_user_plan(
     db: Session,
     *,
@@ -332,6 +343,9 @@ def assign_user_plan(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Gói dịch vụ này đang tạm ngừng cung cấp nên chưa thể gán cho người dùng."
         )
+
+    # Hủy các yêu cầu đăng ký & hóa đơn đang chờ thanh toán cũ (nếu có) trước khi gán gói mới
+    cancel_pending_orders(db, user.user_id)
 
     subscription = assign_plan_to_user(db, user_id=user.user_id, plan=plan)
     db.flush()

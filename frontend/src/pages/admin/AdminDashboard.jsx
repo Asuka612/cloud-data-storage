@@ -6,8 +6,10 @@ import { StatusBadge } from "./components/Badge";
 import PaginationBar from "./components/PaginationBar";
 import "./Admin.css";
 
+// Số dòng nhật ký hoạt động hiển thị trên mỗi trang
 const PAGE_LIMIT = 10;
 
+// Ánh xạ mã hành động nhật ký sang nhãn tiếng Việt và màu sắc hiển thị
 const ACTION_META = {
   "auth.login": { label: "Đăng nhập", tone: "success" },
   "auth.login_failed": { label: "Đăng nhập thất bại", tone: "danger" },
@@ -23,15 +25,24 @@ const ACTION_META = {
   "admin.plan.status_updated": { label: "Đổi trạng thái gói", tone: "warning" },
   "admin.plan.soft_deleted": { label: "Ẩn gói dịch vụ", tone: "danger" },
   "admin.plan.deleted": { label: "Xóa gói dịch vụ", tone: "danger" },
+  "admin.subscription.approved": { label: "Duyệt đăng ký gói", tone: "success" },
+  "admin.subscription.cancelled": { label: "Hủy đăng ký gói", tone: "danger" },
+  "user.plan.activated": { label: "Chọn gói miễn phí", tone: "success" },
+  "user.plan.pending_order_created": { label: "Yêu cầu nâng cấp gói", tone: "warning" },
+  "user.plan.pending_order_cancelled": { label: "Hủy yêu cầu gói", tone: "neutral" },
 };
 
+// Ánh xạ loại tài nguyên sang tên tiếng Việt
 const RESOURCE_LABELS = {
   auth: "Đăng nhập & Xác thực",
   user: "Tài khoản người dùng",
   file: "Tập tin",
   plan: "Gói dịch vụ",
+  subscription: "Đăng ký gói",
+  invoice: "Hóa đơn",
 };
 
+// Ánh xạ tên trường dữ liệu gói dịch vụ sang tiếng Việt
 const FIELD_LABELS = {
   plan_name: "tên gói",
   description: "mô tả",
@@ -41,6 +52,7 @@ const FIELD_LABELS = {
   is_active: "trạng thái",
 };
 
+// Ánh xạ các giá trị trạng thái/vai trò/chu kỳ sang tiếng Việt
 const VALUE_LABELS = {
   active: "Hoạt động",
   locked: "Đã khóa",
@@ -53,6 +65,7 @@ const VALUE_LABELS = {
   lifetime: "Trọn đời",
 };
 
+// Chuyển chuỗi JSON chi tiết nhật ký sang đối tượng JS (trả về null nếu không hợp lệ)
 function parseDetailJson(raw) {
   if (!raw) return null;
   try {
@@ -62,6 +75,7 @@ function parseDetailJson(raw) {
   }
 }
 
+// Xác định nhãn và màu hiển thị cho hành động nhật ký
 function getActionBadge(action, rawDetail) {
   const obj = parseDetailJson(rawDetail);
 
@@ -78,6 +92,7 @@ function getActionBadge(action, rawDetail) {
   return ACTION_META[action] || { label: action, tone: "info" };
 }
 
+// Định dạng danh sách các trường thay đổi của gói dịch vụ thành câu tiếng Việt dễ đọc
 function formatPlanChanges(changes, updatedFields) {
   if (changes && typeof changes === "object" && Object.keys(changes).length > 0) {
     const items = [];
@@ -113,6 +128,7 @@ function formatPlanChanges(changes, updatedFields) {
   return "";
 }
 
+// Chuyển dữ liệu chi tiết thô của một dòng nhật ký thành mô tả tiếng Việt ngắn gọn
 function formatAuditDetail(action, raw) {
   if (!raw) return "—";
   const obj = parseDetailJson(raw);
@@ -158,6 +174,8 @@ function formatAuditDetail(action, raw) {
   const parts = [];
   if (obj.email) parts.push(obj.email);
   if (obj.plan_name) parts.push(`Gói ${obj.plan_name}`);
+  if (obj.invoice_number) parts.push(`HĐ: ${obj.invoice_number}`);
+  if (obj.amount !== undefined) parts.push(formatCurrency(obj.amount));
   if (obj.file_name) parts.push(`Tập tin: ${obj.file_name}`);
   if (obj.reason === "wrong_password") parts.push("Sai mật khẩu");
   if (obj.reason === "account_locked") parts.push("Tài khoản đã bị khóa");
@@ -165,6 +183,7 @@ function formatAuditDetail(action, raw) {
   return parts.length ? parts.join(" · ") : "—";
 }
 
+// Trang Tổng quan quản trị: hiển thị thẻ KPI hệ thống, sức khỏe hạ tầng và nhật ký hoạt động
 export default function AdminDashboard({ refreshTick, onNotify }) {
   const { monitoring } = useAdminApi();
 
@@ -259,6 +278,7 @@ export default function AdminDashboard({ refreshTick, onNotify }) {
     onNotify,
   ]);
 
+  // Cập nhật bộ lọc nhật ký và đưa về trang đầu tiên (skip = 0)
   const updateFilter = (patch) => {
     setLoadingLogs(true);
     setFilters((prev) => ({ ...prev, ...patch, skip: 0 }));
@@ -437,6 +457,8 @@ export default function AdminDashboard({ refreshTick, onNotify }) {
               <option value="user">Tài khoản người dùng</option>
               <option value="file">Tập tin</option>
               <option value="plan">Gói dịch vụ</option>
+              <option value="subscription">Đăng ký gói</option>
+              <option value="invoice">Hóa đơn</option>
             </select>
 
             <input

@@ -3,9 +3,11 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field, field_validator
 
+# Biểu thức chính quy kiểm tra chu kỳ thanh toán hợp lệ của gói dịch vụ
 BILLING_CYCLE_PATTERN = "^(free|monthly|quarterly|yearly|lifetime)$"
 
 
+# Chuẩn hóa tên gói (cắt khoảng trắng thừa và đảm bảo tối thiểu 2 ký tự)
 def _clean_plan_name(value: str | None) -> str | None:
     if value is None:
         return None
@@ -18,6 +20,7 @@ def _clean_plan_name(value: str | None) -> str | None:
     return cleaned
 
 
+# Chuẩn hóa mô tả gói (nếu chỉ có khoảng trắng thì chuyển thành None)
 def _clean_description(value: str | None) -> str | None:
     if value is None:
         return None
@@ -25,6 +28,7 @@ def _clean_description(value: str | None) -> str | None:
     return value.strip() or None
 
 
+# Dữ liệu đầu vào khi quản trị viên tạo gói dịch vụ mới
 class PlanCreateRequest(BaseModel):
     plan_name: str = Field(min_length=2, max_length=100)
     description: str | None = Field(default=None, max_length=1000)
@@ -44,6 +48,7 @@ class PlanCreateRequest(BaseModel):
         return _clean_description(value)
 
 
+# Dữ liệu đầu vào khi quản trị viên cập nhật một phần thông tin gói dịch vụ
 class PlanUpdateRequest(BaseModel):
     plan_name: str | None = Field(default=None, min_length=2, max_length=100)
     description: str | None = Field(default=None, max_length=1000)
@@ -63,10 +68,12 @@ class PlanUpdateRequest(BaseModel):
         return _clean_description(value)
 
 
+# Dữ liệu đầu vào khi bật/tắt trạng thái hoạt động của gói dịch vụ
 class PlanStatusUpdateRequest(BaseModel):
     is_active: bool
 
 
+# Dữ liệu phản hồi chi tiết một gói dịch vụ (kèm dung lượng đã định dạng và số người đang đăng ký)
 class PlanResponse(BaseModel):
     plan_id: str
     plan_name: str
@@ -82,11 +89,13 @@ class PlanResponse(BaseModel):
     updated_at: datetime
 
 
+# Dữ liệu phản hồi danh sách gói dịch vụ và tổng số lượng
 class PlanListResponse(BaseModel):
     total: int
     items: list[PlanResponse]
 
 
+# Dữ liệu phản hồi sau khi xóa gói dịch vụ (cho biết đã xóa mềm hay xóa cứng)
 class PlanDeleteResponse(BaseModel):
     message: str
     plan_id: str
@@ -94,6 +103,7 @@ class PlanDeleteResponse(BaseModel):
     soft_deleted: bool = False
 
 
+# Dữ liệu phản hồi mức độ ảnh hưởng khi thay đổi hạn mức dung lượng của gói
 class PlanQuotaImpactResponse(BaseModel):
     plan_id: str
     current_storage_quota_bytes: int

@@ -6,9 +6,11 @@ import { ActiveBadge, StatusBadge } from "./components/Badge";
 import Modal from "./components/Modal";
 import "./Admin.css";
 
+// Hằng số quy đổi dung lượng lưu trữ sang byte (GB và MB)
 const BYTES_PER_GB = 1024 ** 3;
 const BYTES_PER_MB = 1024 ** 2;
 
+// Giá trị mặc định khi mở biểu mẫu tạo gói dịch vụ mới
 const EMPTY_FORM = {
   plan_name: "",
   description: "",
@@ -19,6 +21,7 @@ const EMPTY_FORM = {
   is_active: true,
 };
 
+// Chuyển dung lượng dạng byte sang số lượng + đơn vị (GB/MB) để hiển thị lên form
 function bytesToFormQuota(bytes) {
   if (bytes >= BYTES_PER_GB && bytes % BYTES_PER_GB === 0) {
     return { quota_value: String(bytes / BYTES_PER_GB), quota_unit: "GB" };
@@ -26,12 +29,14 @@ function bytesToFormQuota(bytes) {
   return { quota_value: String(Math.max(1, Math.round(bytes / BYTES_PER_MB))), quota_unit: "MB" };
 }
 
+// Quy đổi dung lượng người dùng nhập trên form (GB/MB) về đơn vị byte để gửi lên backend
 function formQuotaToBytes(value, unit) {
   const num = Number(value);
   if (!Number.isFinite(num) || num <= 0) return 0;
   return Math.round(num * (unit === "GB" ? BYTES_PER_GB : BYTES_PER_MB));
 }
 
+// Trang Quản lý gói dịch vụ: tạo mới, chỉnh sửa, kiểm tra ảnh hưởng giảm hạn mức, ngừng/mở lại và xóa gói
 export default function AdminPlans({ refreshTick, onNotify }) {
   const { plans: plansApi } = useAdminApi();
 
@@ -99,6 +104,7 @@ export default function AdminPlans({ refreshTick, onNotify }) {
     };
   }, [plansApi, debouncedSearch, filters.is_active, refreshTick, reloadNonce, onNotify]);
 
+  // Mở hộp thoại tạo gói dịch vụ mới
   const openCreateModal = () => {
     setModal({
       open: true,
@@ -109,6 +115,7 @@ export default function AdminPlans({ refreshTick, onNotify }) {
     });
   };
 
+  // Tải dữ liệu mới nhất của gói và mở hộp thoại chỉnh sửa
   const openEditModal = async (planId) => {
     setBusyPlanId(planId);
 
@@ -138,11 +145,13 @@ export default function AdminPlans({ refreshTick, onNotify }) {
     }
   };
 
+  // Cập nhật từng trường dữ liệu trong form tạo/sửa gói
   const updateForm = (field) => (event) => {
     const value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
     setModal((prev) => ({ ...prev, form: { ...prev.form, [field]: value } }));
   };
 
+  // Xử lý lưu gói mới hoặc cập nhật gói (kiểm tra hợp lệ và cảnh báo nếu giảm hạn mức ảnh hưởng người dùng)
   const handleSubmit = async (event) => {
     event.preventDefault();
     const { mode, original, form } = modal;
@@ -227,6 +236,7 @@ export default function AdminPlans({ refreshTick, onNotify }) {
     }
   };
 
+  // Xác nhận vẫn tiếp tục giảm hạn mức dung lượng sau khi đã xem số người dùng bị ảnh hưởng
   const handleConfirmQuotaReduction = async () => {
     setQuotaConfirmModal((prev) => ({ ...prev, submitting: true }));
 
@@ -257,6 +267,7 @@ export default function AdminPlans({ refreshTick, onNotify }) {
     setConfirmModal({ open: false, type: null, plan: null, submitting: false });
   };
 
+  // Thực hiện hành động đã xác nhận trong hộp thoại: ngừng cung cấp, mở lại hoặc xóa gói
   const handleConfirmAction = async () => {
     const { type, plan } = confirmModal;
     if (!plan) return;

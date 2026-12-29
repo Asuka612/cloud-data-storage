@@ -4,7 +4,7 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import DEFAULT_STORAGE_QUOTA_BYTES
-from app.models.billing import Subscription
+from app.models.billing import Invoice, Subscription
 from app.models.file import File as FileModel
 from app.models.plan import Plan
 
@@ -64,6 +64,35 @@ def get_default_free_plan(db: Session) -> Plan | None:
         .order_by(Plan.created_at.asc())
         .first()
     )
+
+
+def cancel_pending_orders(db: Session, user_id: str) -> int:
+    """Hủy các đơn đăng ký và hóa đơn đang chờ thanh toán cũ của người dùng."""
+    pending_sub_ids = [
+        row[0]
+        for row in (
+            db.query(Subscription.subscription_id)
+            .filter(
+                Subscription.user_id == user_id,
+                Subscription.status == "pending",
+            )
+            .all()
+        )
+    ]
+
+    if not pending_sub_ids:
+        return 0
+
+    db.query(Invoice).filter(
+        Invoice.subscription_id.in_(pending_sub_ids),
+        Invoice.status == "pending",
+    ).update({"status": "cancelled"}, synchronize_session=False)
+
+    db.query(Subscription).filter(
+        Subscription.subscription_id.in_(pending_sub_ids),
+    ).update({"status": "cancelled"}, synchronize_session=False)
+
+    return len(pending_sub_ids)
 
 
 def assign_plan_to_user(db: Session, *, user_id: str, plan: Plan) -> Subscription:

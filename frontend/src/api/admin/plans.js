@@ -1,37 +1,33 @@
-// Map 1:1 với backend/app/api/admin/plans.py
+// Đường dẫn gốc của các API quản lý gói dịch vụ (khớp 1:1 với backend/app/api/admin/plans.py)
 const BASE = "/api/admin/plans";
 
 export function createPlansApi(request) {
   return {
-    // GET /api/admin/plans -> PlanListResponse
-    // query: is_active, search
+    // Lấy danh sách tất cả gói dịch vụ (lọc theo trạng thái kích hoạt và từ khóa tìm kiếm)
     listPlans: (query) => request("GET", BASE, { query }),
 
-    // GET /api/admin/plans/{plan_id} -> PlanResponse
+    // Lấy thông tin chi tiết một gói dịch vụ theo mã gói
     getPlanDetail: (planId) =>
       request("GET", `${BASE}/${encodeURIComponent(planId)}`),
 
-    // GET /api/admin/plans/{plan_id}/quota-impact -> PlanQuotaImpactResponse
+    // Kiểm tra số lượng người dùng bị vượt dung lượng nếu hạ hạn mức của gói xuống mức mới
     checkPlanQuotaImpact: (planId, newStorageQuotaBytes) =>
       request("GET", `${BASE}/${encodeURIComponent(planId)}/quota-impact`, {
         query: { new_storage_quota_bytes: newStorageQuotaBytes },
       }),
 
-    // POST /api/admin/plans -> PlanResponse (201)
-    // body: PlanCreateRequest
+    // Tạo gói dịch vụ mới
     createPlan: (body) => request("POST", BASE, { body }),
 
-    // PATCH /api/admin/plans/{plan_id} -> PlanResponse
-    // body: PlanUpdateRequest (chỉ gửi các trường thay đổi)
+    // Cập nhật một phần thông tin gói dịch vụ (chỉ gửi các trường có thay đổi)
     updatePlan: (planId, body) =>
       request("PATCH", `${BASE}/${encodeURIComponent(planId)}`, { body }),
 
-    // PATCH /api/admin/plans/{plan_id}/status -> PlanResponse
-    // body: PlanStatusUpdateRequest { is_active }
+    // Bật hoặc tạm ngừng cung cấp gói dịch vụ (gửi { is_active })
     updatePlanStatus: (planId, body) =>
       request("PATCH", `${BASE}/${encodeURIComponent(planId)}/status`, { body }),
 
-    // DELETE /api/admin/plans/{plan_id} -> PlanDeleteResponse
+    // Xóa gói dịch vụ theo mã gói
     deletePlan: (planId) =>
       request("DELETE", `${BASE}/${encodeURIComponent(planId)}`),
   };
