@@ -17,11 +17,11 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.config import DEFAULT_STORAGE_QUOTA_BYTES as STORAGE_QUOTA_BYTES
 from app.database.connection import get_db
 from app.dependencies.auth import get_current_user
 from app.models.file import File as FileModel
 from app.models.user import User
+from app.services.billing_service import get_active_quota_bytes
 from app.storage.silo_client import silo_client, S3_BUCKET
 
 
@@ -78,11 +78,12 @@ def upload_file(
         )
 
         used_bytes = int(used_bytes or 0)
+        quota_bytes = get_active_quota_bytes(db, current_user.user_id)
 
         # Kiểm tra dung lượng còn lại
-        if used_bytes + file_size > STORAGE_QUOTA_BYTES:
+        if used_bytes + file_size > quota_bytes:
             remaining_bytes = max(
-                STORAGE_QUOTA_BYTES - used_bytes,
+                quota_bytes - used_bytes,
                 0
             )
 
@@ -93,7 +94,7 @@ def upload_file(
                     "file_size_bytes": file_size,
                     "used_bytes": used_bytes,
                     "remaining_bytes": remaining_bytes,
-                    "quota_bytes": STORAGE_QUOTA_BYTES
+                    "quota_bytes": quota_bytes
                 }
             )
 

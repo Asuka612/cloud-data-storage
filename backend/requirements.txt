@@ -1,6 +1,6 @@
 fastapi
 uvicorn[standard]
-sqlalchemy
+sqlalchemy>=2.0,<2.1
 pymysql
 python-dotenv
 minio
@@ -9,3 +9,4 @@ PyJWT
 bcrypt
 email-validator
 pydantic-settings
+httpx

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext } from "react";
+import { apiUrl } from "./api";
 
 export const AuthContext = createContext(null);
 
@@ -24,7 +25,7 @@ export function useApiFetch() {
         headers.set("Authorization", `Bearer ${token}`);
       }
 
-      const response = await fetch(url, { ...options, headers });
+      const response = await fetch(apiUrl(url), { ...options, headers });
 
       if (response.status === 401) {
         logout();

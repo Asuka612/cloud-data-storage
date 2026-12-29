@@ -8,7 +8,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BACKEND_DIR / ".env")
 
 # Khóa bí mật dùng để ký JWT - bắt buộc phải có, không được hardcode
-JWT_SECRET = os.getenv("JWT_SECRET")
+JWT_SECRET = os.getenv("JWT_SECRET") or os.getenv("JWT_SECRET_KEY")
 
 if not JWT_SECRET:
     raise RuntimeError("JWT_SECRET chưa được cấu hình!")
@@ -18,7 +18,10 @@ JWT_ALGORITHM = "HS256"
 
 # Thời hạn của access token (mặc định 8 giờ)
 ACCESS_TOKEN_EXPIRE_MINUTES = int(
-    os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "480")
+    os.getenv(
+        "ACCESS_TOKEN_EXPIRE_MINUTES",
+        os.getenv("JWT_ACCESS_TOKEN_MINUTES", "480")
+    )
 )
 
 # Hạn mức lưu trữ mặc định của mỗi người dùng (byte)

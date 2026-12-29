@@ -7,10 +7,12 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BACKEND_DIR / ".env")
 
 import app.models.file  # noqa: E402,F401
+import app.models.billing  # noqa: E402,F401
 import app.models.user  # noqa: E402,F401
 from app.core.security import hash_password  # noqa: E402
 from app.database.connection import Base, SessionLocal, engine  # noqa: E402
 from app.models.user import User  # noqa: E402
+from app.services.billing_service import seed_default_plans  # noqa: E402
 
 # Tạo toàn bộ bảng theo model
 Base.metadata.create_all(bind=engine)
@@ -37,5 +39,7 @@ try:
         ))
         db.commit()
         print("đã tạo admin:", ADMIN_EMAIL)
+
+    seed_default_plans(db)
 finally:
     db.close()

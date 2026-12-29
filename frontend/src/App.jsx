@@ -4,6 +4,8 @@ import OverviewPage from "./pages/Overview";
 import FilesPage from "./pages/Files";
 import StoragePage from "./pages/Storage";
 import AuthPage from "./pages/Auth";
+import BillingPage, { BillingReturnPage } from "./pages/Billing";
+import AdminBillingPage from "./pages/AdminBilling";
 import { AuthProvider } from "./auth";
 import { useApiFetch, useAuth } from "./authContext";
 import { getErrorMessage } from "./utils";
@@ -57,6 +59,28 @@ function Sidebar() {
           <span>◫</span>
           Dung lượng
         </NavLink>
+
+        <NavLink
+          to="/billing"
+          className={({ isActive }) =>
+            `nav-item ${isActive ? "active" : ""}`
+          }
+        >
+          <span>₫</span>
+          Thanh toán
+        </NavLink>
+
+        {user?.role === "admin" && (
+          <NavLink
+            to="/admin/billing"
+            className={({ isActive }) =>
+              `nav-item ${isActive ? "active" : ""}`
+            }
+          >
+            <span>▧</span>
+            Quản trị thanh toán
+          </NavLink>
+        )}
       </nav>
 
       <div className="sidebar-bottom">
@@ -104,6 +128,21 @@ function PageHeader({ onRefresh }) {
       title: "Quản lý dung lượng",
       description: "Theo dõi và kiểm tra không gian lưu trữ của hệ thống.",
     },
+    "/billing": {
+      breadcrumb: "Không gian làm việc / Thanh toán",
+      title: "Gói dịch vụ & hóa đơn",
+      description: "Quản lý gói lưu trữ và lịch sử thanh toán của bạn.",
+    },
+    "/billing/return": {
+      breadcrumb: "Không gian làm việc / Thanh toán",
+      title: "Kết quả thanh toán",
+      description: "Trạng thái hóa đơn được xác nhận từ hệ thống.",
+    },
+    "/admin/billing": {
+      breadcrumb: "Quản trị / Thanh toán",
+      title: "Quản trị thanh toán",
+      description: "Theo dõi doanh thu, giao dịch và sự kiện thanh toán.",
+    },
   };
 
   const currentPage = pageInfo[location.pathname] || pageInfo["/"];
@@ -139,6 +178,7 @@ function Notification({ message, onClose }) {
 
 function CloudStorageApp() {
   const apiFetch = useApiFetch();
+  const { user } = useAuth();
   const [files, setFiles] = useState([]);
   const [usage, setUsage] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -176,7 +216,8 @@ function CloudStorageApp() {
   }, [apiFetch]);
 
   useEffect(() => {
-    loadData();
+    const timer = window.setTimeout(loadData, 0);
+    return () => window.clearTimeout(timer);
   }, [loadData]);
 
   // Upload API
@@ -330,6 +371,20 @@ function CloudStorageApp() {
                 files={files}
                 usage={usage}
               />
+            }
+          />
+
+          <Route path="/billing" element={<BillingPage />} />
+          <Route
+            path="/billing/return"
+            element={<BillingReturnPage onPaid={loadData} />}
+          />
+          <Route
+            path="/admin/billing"
+            element={
+              user?.role === "admin"
+                ? <AdminBillingPage />
+                : <Navigate to="/" replace />
             }
           />
 

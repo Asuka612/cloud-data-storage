@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthContext } from "./authContext";
+import { apiUrl } from "./api";
 
 const TOKEN_KEY = "cloudvault_token";
 const USER_KEY = "cloudvault_user";
@@ -35,7 +36,7 @@ export function AuthProvider({ children }) {
       }
 
       try {
-        const response = await fetch("/api/users/me", {
+        const response = await fetch(apiUrl("/api/users/me"), {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -64,7 +65,7 @@ export function AuthProvider({ children }) {
   }, [token, clearSession]);
 
   const login = useCallback(async (email, password) => {
-    const response = await fetch("/api/auth/login", {
+    const response = await fetch(apiUrl("/api/auth/login"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
@@ -90,7 +91,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const register = useCallback(async (payload) => {
-    const response = await fetch("/api/auth/register", {
+    const response = await fetch(apiUrl("/api/auth/register"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -117,7 +118,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     if (token) {
       // Không cần chờ kết quả: JWT là stateless
-      fetch("/api/auth/logout", {
+      fetch(apiUrl("/api/auth/logout"), {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       }).catch(() => {});

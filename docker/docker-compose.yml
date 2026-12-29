@@ -1,7 +1,6 @@
 services:
   mysql:
     image: mysql:8.4
-    container_name: cloud-storage-mysql
     restart: unless-stopped
 
     environment:
@@ -15,10 +14,14 @@ services:
 
     volumes:
       - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   storage:
     image: docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z
-    container_name: cloud-storage-minio
     restart: unless-stopped
 
     command: server /data --console-address ":9001"
@@ -33,6 +36,24 @@ services:
 
     volumes:
       - silo_data:/data
+
+  backend:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    env_file:
+      - ../backend/.env
+    environment:
+      DATABASE_URL: "${DATABASE_URL:-mysql+pymysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}}"
+      S3_ENDPOINT: "${S3_ENDPOINT:-storage:9000}"
+      PORT: "${PORT:-8000}"
+    ports:
+      - "${BACKEND_PORT:-8000}:${PORT:-8000}"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      storage:
+        condition: service_started
 
 volumes:
   mysql_data:

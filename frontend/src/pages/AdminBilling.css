@@ -1,0 +1,159 @@
+.admin-billing-page {
+  display: grid;
+  gap: 18px;
+}
+
+.admin-billing-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.admin-billing-heading h2,
+.admin-billing-panel h3 {
+  margin: 0 0 7px;
+  font-size: 16px;
+}
+
+.admin-billing-heading p {
+  margin: 0;
+  color: #8995a8;
+  font-size: 12px;
+}
+
+.admin-billing-heading button {
+  border: 1px solid #dce4ef;
+  border-radius: 7px;
+  background: #fff;
+  color: #53627a;
+  padding: 8px 12px;
+  font-size: 11px;
+}
+
+.admin-billing-heading button:disabled {
+  opacity: 0.6;
+}
+
+.admin-billing-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 12px;
+}
+
+.admin-billing-summary article,
+.admin-billing-panel {
+  background: #fff;
+  border: 1px solid #e9edf4;
+  border-radius: 10px;
+  box-shadow: 0 3px 12px #1b315008;
+}
+
+.admin-billing-summary article {
+  padding: 16px;
+}
+
+.admin-billing-summary span,
+.admin-billing-summary strong {
+  display: block;
+}
+
+.admin-billing-summary span {
+  margin-bottom: 10px;
+  color: #8995a8;
+  font-size: 10px;
+}
+
+.admin-billing-summary strong {
+  color: #1f3555;
+  font-size: 18px;
+}
+
+.admin-billing-panel {
+  padding: 19px;
+}
+
+.admin-billing-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-billing-panel table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 11px;
+}
+
+.admin-billing-panel th {
+  color: #8995a8;
+  font-weight: 600;
+  background: #f8faff;
+}
+
+.admin-billing-panel th,
+.admin-billing-panel td {
+  padding: 11px 9px;
+  border-bottom: 1px solid #edf0f5;
+  white-space: nowrap;
+}
+
+.admin-event-list {
+  display: grid;
+  gap: 10px;
+}
+
+.admin-event {
+  border: 1px solid #edf0f5;
+  border-radius: 8px;
+  padding: 13px;
+  font-size: 11px;
+}
+
+.admin-event-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.admin-event-heading span {
+  color: #64748b;
+}
+
+.admin-event-signature {
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+  color: #64748b;
+}
+
+.admin-event details summary {
+  color: #3479ed;
+  cursor: pointer;
+}
+
+.admin-event pre {
+  max-height: 300px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 6px;
+  background: #f6f8fb;
+  color: #475569;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-billing-empty {
+  padding: 14px 0;
+  color: #8995a8;
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .admin-billing-heading {
+    flex-direction: column;
+  }
+
+  .admin-billing-panel {
+    padding: 14px;
+  }
+}

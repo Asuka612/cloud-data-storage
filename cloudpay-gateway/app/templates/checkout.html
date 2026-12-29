@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Thanh toán CloudPay</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #172033; background: #f2f5fa; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    main { width: min(100%, 820px); padding: 32px; border-radius: 20px; background: #fff; box-shadow: 0 16px 48px #1b355015; }
+    main.compact { width: min(100%, 480px); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(250px, 0.85fr); gap: 28px; align-items: start; }
+    h1 { margin: 0 0 8px; font-size: 1.5rem; }
+    h2 { margin: 0 0 6px; font-size: 1.05rem; }
+    .muted { color: #667085; margin: 0; }
+    .amount { margin: 20px 0; font-size: 2rem; font-weight: 750; color: #155eef; }
+    dl { margin: 0 0 22px; }
+    dl div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid #eaecf0; }
+    dt { color: #667085; } dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+    .divider { margin: 0 0 12px; color: #667085; font-size: .85rem; }
+    .actions { display: grid; gap: 10px; }
+    fieldset { min-width: 0; margin: 0; padding: 16px; border: 1px solid #d0d5dd; border-radius: 12px; }
+    legend { padding: 0 6px; font-weight: 700; }
+    button { width: 100%; border: 0; border-radius: 10px; padding: 13px 16px; background: #155eef; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+    button.secondary { background: #f2f4f7; color: #344054; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    label { display: grid; gap: 6px; color: #475467; font-size: .9rem; }
+    select { width: 100%; margin: 8px 0 14px; padding: 10px; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit; }
+    .status { margin: 20px 0 0; padding: 12px; border-radius: 10px; background: #f2f4f7; text-align: center; text-transform: capitalize; }
+    .qr-panel { padding: 20px; border: 1px solid #d0d5dd; border-radius: 16px; background: #f8fafc; text-align: center; }
+    .qr-box { display: grid; place-items: center; margin: 14px auto; padding: 12px; width: fit-content; max-width: 100%; border-radius: 12px; background: #fff; border: 1px solid #eaecf0; }
+    .qr-box img { width: 260px; max-width: 100%; height: auto; display: block; }
+    .qr-wait { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; color: #155eef; font-size: .88rem; font-weight: 600; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #155eef; animation: pulse 1.4s ease-in-out infinite; }
+    .note { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #fffaeb; border: 1px solid #fedf89; color: #7a2e0e; font-size: .82rem; line-height: 1.4; text-align: left; }
+    .local-link { display: inline-block; margin-top: 10px; color: #155eef; font-size: .82rem; text-decoration: none; }
+    .local-link:hover { text-decoration: underline; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+    @media (max-width: 720px) {
+      .layout { grid-template-columns: 1fr; }
+      main { padding: 24px 20px; }
+    }
+    .demo-collapse { margin-top: 18px; border: 1px dashed #d0d5dd; border-radius: 12px; background: #f8fafc; }
+    .demo-collapse summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-radius: 12px; font-size: .85rem; font-weight: 600; color: #475467; cursor: pointer; list-style: none; user-select: none; }
+    .demo-collapse summary::-webkit-details-marker { display: none; }
+    .demo-collapse summary:hover { background: #f2f4f7; }
+    .demo-collapse summary::after { content: "Mở ▾"; font-size: .8rem; font-weight: 500; color: #155eef; }
+    .demo-collapse[open] summary { border-radius: 12px 12px 0 0; border-bottom: 1px solid #eaecf0; background: #fff; }
+    .demo-collapse[open] summary::after { content: "Thu gọn ▴"; }
+    .demo-collapse-body { padding: 12px 14px 14px; }
+    .demo-collapse-body fieldset { margin: 0; padding: 0; border: 0; background: transparent; }
+    .demo-collapse-body legend { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  </style>
+</head>
+<body>
+ <main class="{% if session.status != 'pending' %}compact{% endif %}">
+    {% if session.status == "pending" %}
+    <div class="layout">
+      <section>
+        <h1>Thanh toán CloudPay</h1>
+        <p class="muted">{{ session.description }}</p>
+        <p class="amount">{{ amount_display }} {{ session.currency }}</p>
+        <dl>
+          <div><dt>Mã đơn hàng</dt><dd>{{ session.order_ref }}</dd></div>
+          <div><dt>Trạng thái</dt><dd id="session-status">{{ session.status }}</dd></div>
+          <div>
+            <dt>Thời hạn</dt>
+            <dd>
+              <span id="expiry-countdown" data-expires-at="{{ expires_at_iso }}">Đang tính thời gian còn lại…</span>
+              <br><small>Hết lúc {{ session.expires_at }}</small>
+            </dd>
+          </div>
+        </dl>
+
+        <form id="checkout-actions" method="post" action="/checkout/{{ session.session_id }}/action">
+          {% set collapse_title = "Công cụ kiểm thử (Kịch bản Cloud Demo)" if demo_mode else "Xác nhận trực tiếp trên trình duyệt này" %}
+          <details class="demo-collapse">
+            <summary>{{ collapse_title }}</summary>
+            <div class="demo-collapse-body">
+              {% if demo_mode %}
+              <fieldset>
+                <legend>Kịch bản Cloud Demo</legend>
+                <p class="divider">Dùng khi cần chọn độ trễ hoặc thao tác trực tiếp trên máy tính:</p>
+                <label for="demo_delay">Độ trễ xử lý</label>
+                <select id="demo_delay" name="demo_delay">
+                  <option value="false">Xử lý ngay</option>
+                  <option value="true">Chờ 5 giây</option>
+                </select>
+              {% else %}
+                <p class="divider">Chọn trạng thái xác nhận trực tiếp:</p>
+              {% endif %}
+              <div class="actions">
+                {% for result, title in [("succeeded", "Thanh toán thành công"), ("failed", "Thanh toán thất bại"), ("canceled", "Hủy thanh toán")] %}
+                <button {% if result != "succeeded" %}class="secondary"{% endif %} type="submit" name="action" value="{{ result }}">{{ title }}</button>
+                {% endfor %}
+              </div>
+              {% if demo_mode %}</fieldset>{% endif %}
+            </div>
+          </details>
+        </form>
+      </section>
+
+      <aside class="qr-panel" id="qr-panel" data-status-url="/checkout/{{ session.session_id }}/status">
+        <h2>Quét mã để phê duyệt</h2>
+        <p class="muted" style="font-size:.88rem;">Mở camera điện thoại quét QR để xác nhận giao dịch trên thiết bị khác.</p>
+        <div class="qr-box" id="qr-box">
+          <img src="{{ qr_svg }}" alt="Mã QR xác nhận thanh toán" />
+        </div>
+        <div class="qr-wait" id="qr-wait">
+          <span class="dot" id="qr-dot"></span>
+          <span id="qr-wait-text">Đang chờ xác nhận từ điện thoại…</span>
+        </div>
+        {% if is_local_qr %}
+        <div class="note">
+          <strong>Lưu ý môi trường local:</strong> QR đang trỏ về địa chỉ cục bộ nên điện thoại chưa quét mở được. Khi chuyển <code>PUBLIC_BASE_URL</code> sang HTTPS (EC2 hoặc tunnel) bạn sẽ quét thật được ngay.
+        </div>
+        {% if demo_mode and mobile_url %}
+        <a class="local-link" href="{{ mobile_url }}" target="_blank" rel="noopener noreferrer">Mở thử trang mobile ở tab mới ↗</a>
+        {% endif %}
+        {% endif %}
+      </aside>
+    </div>
+    {% else %}
+    <h1>Thanh toán CloudPay</h1>
+    <p class="muted">{{ session.description }}</p>
+    <p class="amount">{{ amount_display }} {{ session.currency }}</p>
+    <dl>
+      <div><dt>Mã đơn hàng</dt><dd>{{ session.order_ref }}</dd></div>
+      <div><dt>Trạng thái</dt><dd id="session-status">{{ session.status }}</dd></div>
+      <div>
+        <dt>Thời hạn</dt>
+        <dd>
+          {% if session.status == "expired" %}
+          <span>Đã hết hạn</span>
+          {% else %}
+          <span>{{ session.status }}</span>
+          {% endif %}
+          <br><small>Hết lúc {{ session.expires_at }}</small>
+        </dd>
+      </div>
+    </dl>
+    {% if demo_mode and session.delivery %}
+    <fieldset>
+      <legend>Kịch bản Cloud Demo</legend>
+      <p>Webhook: {{ session.delivery.status }}</p>
+      <form class="actions" method="post" action="/v1/demo/sessions/{{ session.session_id }}/replay">
+        <button class="secondary" type="submit">Gửi lại webhook thử nghiệm</button>
+      </form>
+    </fieldset>
+    {% else %}
+    <p class="status">{{ session.status }}</p>
+    {% endif %}
+    {% endif %}
+  </main>
+
+  <script>
+    const countdown = document.getElementById("expiry-countdown");
+    const actions = document.getElementById("checkout-actions");
+    const qrPanel = document.getElementById("qr-panel");
+    const qrBox = document.getElementById("qr-box");
+    const qrDot = document.getElementById("qr-dot");
+    const qrWaitText = document.getElementById("qr-wait-text");
+    const statusEl = document.getElementById("session-status");
+
+    if (countdown && actions) {
+      const expiresAt = Date.parse(countdown.dataset.expiresAt);
+      const finalStatuses = new Set(["succeeded", "failed", "canceled"]);
+      let countdownTimer = null;
+      let pollTimer = null;
+      let isSubmitting = false;
+
+      const stopTimers = () => {
+        if (countdownTimer) {
+          window.clearInterval(countdownTimer);
+          countdownTimer = null;
+        }
+        if (pollTimer) {
+          window.clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      };
+
+      const markExpired = () => {
+        stopTimers();
+        countdown.textContent = "Đã hết hạn";
+        statusEl.textContent = "expired";
+        actions.querySelectorAll("button, select").forEach((control) => {
+          control.disabled = true;
+        });
+        if (qrBox) {
+          qrBox.style.opacity = "0.2";
+        }
+        if (qrDot) {
+          qrDot.style.display = "none";
+        }
+        if (qrWaitText) {
+          qrWaitText.textContent = "Mã QR đã hết hạn";
+        }
+      };
+
+      const updateCountdown = () => {
+        let secondsLeft = Math.ceil((expiresAt - Date.now()) / 1000);
+        if (!Number.isFinite(secondsLeft) || secondsLeft <= 0) {
+          markExpired();
+          return;
+        }
+        const days = Math.floor(secondsLeft / 86400);
+        secondsLeft %= 86400;
+        const hours = String(Math.floor(secondsLeft / 3600)).padStart(2, "0");
+        secondsLeft %= 3600;
+        const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
+        const seconds = String(secondsLeft % 60).padStart(2, "0");
+        countdown.textContent = days
+          ? `Còn ${days} ngày ${hours}:${minutes}:${seconds}`
+          : `Còn ${hours}:${minutes}:${seconds}`;
+      };
+
+      const pollStatus = async () => {
+        if (!qrPanel || isSubmitting) return;
+        try {
+          const response = await fetch(qrPanel.dataset.statusUrl, { cache: "no-store" });
+          if (!response.ok) return;
+          const data = await response.json();
+          if (data.status === "expired") {
+            markExpired();
+            return;
+          }
+          if (finalStatuses.has(data.status)) {
+            stopTimers();
+            statusEl.textContent = data.status;
+            actions.querySelectorAll("button, select").forEach((control) => {
+              control.disabled = true;
+            });
+            if (qrWaitText) {
+              qrWaitText.textContent = "Đã nhận kết quả, đang chuyển về CloudVault…";
+            }
+            if (typeof data.return_url === "string" && /^https?:\/\//i.test(data.return_url)) {
+              window.location.href = data.return_url;
+            }
+          }
+        } catch (_err) {
+          // Bỏ qua lỗi mạng thoáng qua, lượt polling sau sẽ tự thử lại.
+        }
+      };
+
+      actions.addEventListener("submit", (event) => {
+        if (Date.now() >= expiresAt) {
+          event.preventDefault();
+          markExpired();
+          return;
+        }
+        isSubmitting = true;
+        stopTimers();
+      });
+
+      updateCountdown();
+      countdownTimer = window.setInterval(updateCountdown, 1000);
+      pollTimer = window.setInterval(pollStatus, 1500);
+    }
+  </script>
+</body>
+</html>

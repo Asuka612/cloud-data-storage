@@ -1,0 +1,24 @@
+services:
+  cloudpay-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      GATEWAY_DATABASE_URL: ${GATEWAY_DATABASE_URL:-sqlite:////data/cloudpay-gateway.db}
+      CLOUDPAY_API_SECRET: ${CLOUDPAY_API_SECRET:?Set CLOUDPAY_API_SECRET}
+      CLOUDPAY_WEBHOOK_SECRET: ${CLOUDPAY_WEBHOOK_SECRET:?Set CLOUDPAY_WEBHOOK_SECRET}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://payments.example.edu}
+      BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-https://api.example.edu}
+      FRONTEND_PUBLIC_URL: ${FRONTEND_PUBLIC_URL:-https://cloudvault.example.edu}
+      ALLOWED_RETURN_HOSTS: ${ALLOWED_RETURN_HOSTS:-api.example.edu,cloudvault.example.edu}
+      DEMO_MODE_ENABLED: ${DEMO_MODE_ENABLED:-false}
+      PORT: ${PORT:-8080}
+    ports:
+      - "${PORT:-8080}:${PORT:-8080}"
+    volumes:
+      - gateway_db:/data
+
+volumes:
+  gateway_db:
+    name: cloudpay_gateway_db

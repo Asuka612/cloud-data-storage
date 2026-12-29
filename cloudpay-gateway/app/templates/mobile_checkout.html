@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Xác nhận thanh toán CloudPay</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #172033; background: #f2f5fa; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 18px; }
+    main { width: min(100%, 420px); padding: 26px 22px; border-radius: 20px; background: #fff; box-shadow: 0 16px 48px #1b355015; }
+    .badge { display: inline-block; padding: 5px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #eff4ff; color: #155eef; margin-bottom: 12px; }
+    .badge.ok { background: #ecfdf3; color: #027a48; }
+    .badge.warn { background: #fef3f2; color: #b42318; }
+    .badge.neutral { background: #f2f4f7; color: #344054; }
+    h1 { margin: 0 0 6px; font-size: 1.35rem; }
+    .muted { color: #667085; margin: 0; line-height: 1.45; }
+    .amount { margin: 20px 0; font-size: 1.9rem; font-weight: 750; color: #155eef; }
+    dl { margin: 0 0 22px; }
+    dl div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid #eaecf0; font-size: .95rem; }
+    dt { color: #667085; } dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+    .actions { display: grid; gap: 12px; }
+    button { width: 100%; border: 0; border-radius: 12px; padding: 15px 16px; background: #155eef; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+    button.secondary { background: #f2f4f7; color: #344054; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    form.busy { opacity: .65; }
+    .notice { margin: 18px 0 0; padding: 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #eaecf0; color: #344054; line-height: 1.45; font-size: .92rem; }
+  </style>
+</head>
+<body>
+  <main>
+    {% if not token_valid %}
+      <span class="badge warn">Không hợp lệ</span>
+      <h1>Liên kết QR không hợp lệ</h1>
+      <p class="muted">Mã QR đã bị chỉnh sửa hoặc không khớp phiên thanh toán. Vui lòng quay lại màn hình CloudPay trên máy tính và quét lại.</p>
+    {% else %}
+      {% if session.status == "pending" %}
+        <span class="badge">CloudPay Sandbox</span>
+        <h1>Xác nhận trên điện thoại</h1>
+        <p class="muted">{{ session.description }}</p>
+        <p class="amount">{{ amount_display }} {{ session.currency }}</p>
+        <dl>
+          <div><dt>Mã đơn hàng</dt><dd>{{ session.order_ref }}</dd></div>
+          <div><dt>Thời hạn</dt><dd><span id="mobile-countdown" data-expires-at="{{ expires_at_iso }}">Đang tính…</span></dd></div>
+        </dl>
+        <form id="mobile-actions" class="actions" method="post" action="/mobile/{{ session.session_id }}/action">
+          <input type="hidden" name="t" value="{{ token }}">
+          <button type="submit" name="action" value="succeeded">Xác nhận thanh toán</button>
+          <button class="secondary" type="submit" name="action" value="failed">Mô phỏng thất bại</button>
+          <button class="secondary" type="submit" name="action" value="canceled">Hủy giao dịch</button>
+        </form>
+      {% elif session.status == "succeeded" %}
+        <span class="badge ok">Hoàn tất</span>
+        <h1>Đã xác nhận thanh toán</h1>
+        <p class="muted">Đơn hàng <strong>{{ session.order_ref }}</strong> ({{ amount_display }} {{ session.currency }}) đã được gửi tới CloudVault qua Webhook.</p>
+        <div class="notice">Bạn có thể đóng trang này và xem kết quả cập nhật tự động trên màn hình máy tính.</div>
+      {% elif session.status == "failed" %}
+        <span class="badge warn">Thất bại</span>
+        <h1>Đã ghi nhận thất bại</h1>
+        <p class="muted">Đơn hàng <strong>{{ session.order_ref }}</strong> đã chuyển sang trạng thái thất bại.</p>
+        <div class="notice">Vui lòng quay lại màn hình máy tính để kiểm tra hoặc tạo giao dịch mới.</div>
+      {% elif session.status == "canceled" %}
+        <span class="badge neutral">Đã hủy</span>
+        <h1>Giao dịch đã được hủy</h1>
+        <p class="muted">Đơn hàng <strong>{{ session.order_ref }}</strong> không còn hiệu lực.</p>
+        <div class="notice">Bạn có thể đóng trang này và quay lại CloudVault trên máy tính.</div>
+      {% else %}
+        <span class="badge neutral">Hết hạn</span>
+        <h1>Phiên thanh toán đã hết hạn</h1>
+        <p class="muted">Đơn hàng <strong>{{ session.order_ref }}</strong> đã quá thời hạn thanh toán.</p>
+        <div class="notice">Vui lòng tạo yêu cầu thanh toán mới trên CloudVault.</div>
+      {% endif %}
+    {% endif %}
+  </main>
+
+  <script>
+    const countdown = document.getElementById("mobile-countdown");
+    const form = document.getElementById("mobile-actions");
+    if (countdown && form) {
+      const expiresAt = Date.parse(countdown.dataset.expiresAt);
+      let timer = null;
+      let submitted = false;
+
+      const updateCountdown = () => {
+        let secondsLeft = Math.ceil((expiresAt - Date.now()) / 1000);
+        if (!Number.isFinite(secondsLeft) || secondsLeft <= 0) {
+          countdown.textContent = "Đã hết hạn";
+          form.querySelectorAll("button").forEach((btn) => { btn.disabled = true; });
+          if (timer) window.clearInterval(timer);
+          return;
+        }
+        const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
+        const seconds = String(secondsLeft % 60).padStart(2, "0");
+        countdown.textContent = `Còn ${minutes}:${seconds}`;
+      };
+
+      form.addEventListener("submit", (event) => {
+        if (submitted || Date.now() >= expiresAt) {
+          event.preventDefault();
+          if (Date.now() >= expiresAt) updateCountdown();
+          return;
+        }
+        submitted = true;
+        form.classList.add("busy");
+      });
+
+      updateCountdown();
+      timer = window.setInterval(updateCountdown, 1000);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+.billing-page {
+  display: grid;
+  gap: 22px;
+}
+
+.billing-section,
+.billing-return-card {
+  background: #fff;
+  border: 1px solid #e9edf4;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px #1b315008;
+  padding: 22px;
+}
+
+.billing-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.current-plan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.current-plan h2 {
+  margin: 0 0 7px;
+  font-size: 17px;
+}
+
+.current-plan p,
+.current-plan > span {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.billing-section-heading h2,
+.billing-return-card h2 {
+  margin: 0 0 7px;
+  font-size: 17px;
+}
+
+.billing-section-heading p,
+.billing-return-card p {
+  margin: 0;
+  color: #8995a8;
+  font-size: 12px;
+}
+
+.billing-refresh,
+.billing-secondary {
+  border: 1px solid #dce4ef;
+  border-radius: 7px;
+  background: #fff;
+  color: #53627a;
+  padding: 8px 11px;
+  font-size: 11px;
+}
+
+.billing-refresh:hover,
+.billing-secondary:hover {
+  color: #3479ed;
+  border-color: #3479ed;
+}
+
+.billing-refresh:disabled,
+.billing-secondary:disabled,
+.billing-primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid #e6ebf3;
+  border-radius: 10px;
+  padding: 18px;
+}
+
+.plan-card h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.plan-card > p {
+  min-height: 34px;
+  margin: 0 0 14px;
+  color: #8995a8;
+  font-size: 11px;
+}
+
+.plan-price {
+  font-size: 20px;
+  color: #1f3555;
+}
+
+.plan-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 13px 0 17px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.plan-facts span {
+  padding: 6px 8px;
+  background: #f4f7fb;
+  border-radius: 6px;
+}
+
+.billing-primary {
+  width: 100%;
+  margin-top: auto;
+  border: 0;
+  border-radius: 7px;
+  padding: 10px 12px;
+  color: #fff;
+  background: #3479ed;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.billing-primary:hover:not(:disabled) {
+  background: #2568d7;
+}
+
+.billing-table-wrap {
+  overflow-x: auto;
+}
+
+.billing-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 11px;
+}
+
+.billing-table th {
+  color: #8995a8;
+  font-weight: 600;
+  background: #f8faff;
+}
+
+.billing-table th,
+.billing-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #edf0f5;
+  white-space: nowrap;
+}
+
+.billing-empty {
+  padding: 16px 0;
+  color: #8995a8;
+  font-size: 12px;
+}
+
+.billing-alert {
+  padding: 12px 14px;
+  border: 1px solid #ffd6d6;
+  border-radius: 8px;
+  background: #fff0f0;
+  color: #bd3838;
+  font-size: 12px;
+}
+
+.billing-return-card {
+  max-width: 620px;
+  margin: 32px auto;
+  text-align: center;
+  padding: 36px 24px;
+}
+
+.billing-return-card .return-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: #edf4ff;
+  color: #3479ed;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.billing-return-card.paid .return-icon {
+  background: #e8f9f1;
+  color: #16865b;
+}
+
+.billing-return-card.failed .return-icon {
+  background: #fff0f0;
+  color: #cf4444;
+}
+
+.billing-return-card small {
+  display: block;
+  margin-top: 12px;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+.billing-return-card .billing-alert {
+  margin-top: 18px;
+  text-align: left;
+}
+
+@media (max-width: 600px) {
+  .billing-section {
+    padding: 16px;
+  }
+
+  .billing-section-heading {
+    flex-direction: column;
+  }
+}
