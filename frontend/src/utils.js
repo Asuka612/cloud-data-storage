@@ -50,3 +50,24 @@ export async function getErrorMessage(response) {
     return `Có lỗi xảy ra (HTTP ${response.status})`;
   }
 }
+// Định dạng tiền tệ Việt Nam
+export function formatCurrency(value) {
+  if (value == null || value === "") return "—";
+
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount)) return "—";
+
+  return new Intl.NumberFormat("vi-VN", {
+    style: "currency",
+    currency: "VND",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+// Chuyển ngày lọc thành datetime để gửi lên API
+export function toApiDateTime(value, endOfDay = false) {
+  if (!value) return undefined;
+
+  return `${value}T${endOfDay ? "23:59:59" : "00:00:00"}`;
+}

@@ -10,7 +10,7 @@ import { AuthProvider } from "./auth";
 import { useApiFetch, useAuth } from "./authContext";
 import { getErrorMessage } from "./utils";
 import "./App.css";
-
+import AdminLayout from "./layouts/AdminLayout";
 function Sidebar() {
   const { user, logout } = useAuth();
 
@@ -402,8 +402,9 @@ function CloudStorageApp() {
 
 
 // Chỉ cho vào ứng dụng khi đã đăng nhập
+
 function ProtectedApp() {
-  const { isAuthenticated, ready } = useAuth();
+  const { isAuthenticated, ready, user } = useAuth();
 
   if (!ready) {
     return <div className="boot-screen">Đang kiểm tra phiên đăng nhập...</div>;
@@ -413,28 +414,63 @@ function ProtectedApp() {
     return <Navigate to="/login" replace />;
   }
 
+  // Admin không sử dụng giao diện Customer
+  if (user?.role === "admin") {
+    return <Navigate to="/admin" replace />;
+  }
+
   return <CloudStorageApp />;
 }
 
-// Trang đăng nhập / đăng ký - đã đăng nhập thì chuyển vào trong
+// Chỉ cho phép Admin truy cập khu vực quản trị
+function AdminProtectedApp() {
+  const { isAuthenticated, ready, user } = useAuth();
+
+  if (!ready) {
+    return <div className="boot-screen">Đang kiểm tra phiên đăng nhập...</div>;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user?.role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
+
+  return <AdminLayout />;
+}
+
+// Trang đăng nhập / đăng ký
 function PublicAuth() {
-  const { isAuthenticated, ready } = useAuth();
+  const { isAuthenticated, ready, user } = useAuth();
 
   if (!ready) {
     return <div className="boot-screen">Đang tải...</div>;
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return (
+      <Navigate
+        to={user?.role === "admin" ? "/admin" : "/"}
+        replace
+      />
+    );
   }
 
   return <AuthPage />;
 }
 
+// Phân tuyến toàn bộ ứng dụng
 function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<PublicAuth />} />
+
+      {/* Khu vực quản trị */}
+      <Route path="/admin/*" element={<AdminProtectedApp />} />
+
+      {/* Khu vực khách hàng */}
       <Route path="/*" element={<ProtectedApp />} />
     </Routes>
   );
