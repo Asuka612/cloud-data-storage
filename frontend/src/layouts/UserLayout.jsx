@@ -6,7 +6,7 @@ import StoragePage from "../pages/Storage";
 import PlansPage from "../pages/Plans";
 import { useApiFetch, useAuth } from "../authContext";
 import { getErrorMessage } from "../utils";
-
+import TrashPage from "../pages/Trash";
 const USER_PAGE_INFO = {
   "/": {
     breadcrumb: "Không gian làm việc / Tổng quan",
@@ -27,6 +27,11 @@ const USER_PAGE_INFO = {
     breadcrumb: "Không gian làm việc / Gói dịch vụ",
     title: "Gói dịch vụ",
     description: "Xem các gói lưu trữ và chọn gói phù hợp với nhu cầu của bạn.",
+  },
+  "/trash": {
+    breadcrumb: "Không gian làm việc / Thùng rác",
+    title: "Thùng rác",
+    description: "Xem và khôi phục các tập tin đã xóa.",
   },
 };
 
@@ -63,7 +68,13 @@ function UserSidebar() {
           <span>▤</span>
           Tập tin của tôi
         </NavLink>
-
+        <NavLink
+          to="/trash"
+          className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+        >
+          <span>♲</span>
+          Thùng rác
+        </NavLink>
         <NavLink
           to="/storage"
           className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
@@ -320,6 +331,10 @@ export default function UserLayout() {
             path="/"
             element={<OverviewPage files={files} usage={usage} loading={loading} />}
           />
+          <Route
+  path="/trash"
+  element={<TrashPage />}
+/>
           <Route
             path="/files"
             element={

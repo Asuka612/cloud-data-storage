@@ -281,7 +281,7 @@ def download_file(
 
 
 # =====================================================
-# 4. DELETE FILE
+# 4. DELETE FILE - SOFT DELETE
 # =====================================================
 
 @router.delete("/{file_id}")
@@ -290,7 +290,6 @@ def delete_file(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    # Tìm file trong Database (chỉ trong số file của người dùng này)
     file_record = (
         db.query(FileModel)
         .filter(
@@ -307,42 +306,132 @@ def delete_file(
             detail="File not found"
         )
 
-    # Đánh dấu file đã bị xóa trong Database
+    # Chỉ đánh dấu đã xóa, KHÔNG xóa Object khỏi Silo
     file_record.deleted_at = datetime.utcnow()
 
     try:
         db.commit()
+        db.refresh(file_record)
 
     except Exception as error:
         db.rollback()
-
         raise HTTPException(
             status_code=500,
-            detail="Failed to update file metadata"
-        ) from error
-
-    # Xóa nội dung file khỏi Silo
-    try:
-        silo_client.remove_object(
-            S3_BUCKET,
-            file_record.object_key
-        )
-
-    except Exception as error:
-        # Khôi phục trạng thái nếu xóa trên Storage thất bại
-        try:
-            file_record.deleted_at = None
-            db.commit()
-        except Exception:
-            db.rollback()
-
-        raise HTTPException(
-            status_code=502,
-            detail=f"Storage deletion failed: {str(error)}"
+            detail="Failed to move file to trash"
         ) from error
 
     return {
-        "message": "File deleted successfully",
+        "message": "File moved to trash successfully",
         "file_id": file_id,
-        "file_name": file_record.file_name
+        "file_name": file_record.file_name,
+        "deleted_at": file_record.deleted_at
+    }
+# =====================================================
+# 5. VIEW TRASH
+# =====================================================
+
+@router.get("/trash")
+def get_trash(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    files = (
+        db.query(FileModel)
+        .filter(
+            FileModel.user_id == current_user.user_id,
+            FileModel.deleted_at.isnot(None)
+        )
+        .order_by(FileModel.deleted_at.desc())
+        .all()
+    )
+
+    return {
+        "message": "Trash retrieved successfully",
+        "total": len(files),
+        "data": [
+            {
+                "file_id": file.file_id,
+                "file_name": file.file_name,
+                "mime_type": file.mime_type,
+                "size_bytes": file.size_bytes,
+                "uploaded_at": file.uploaded_at,
+                "deleted_at": file.deleted_at
+            }
+            for file in files
+        ]
+    }
+# =====================================================
+# 6. RESTORE FILE
+# =====================================================
+
+@router.post("/{file_id}/restore")
+def restore_file(
+    file_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    file_record = (
+        db.query(FileModel)
+        .filter(
+            FileModel.file_id == file_id,
+            FileModel.user_id == current_user.user_id,
+            FileModel.deleted_at.isnot(None)
+        )
+        .first()
+    )
+
+    if not file_record:
+        raise HTTPException(
+            status_code=404,
+            detail="Deleted file not found"
+        )
+
+    # Kiểm tra dung lượng trước khi khôi phục
+    used_bytes = (
+        db.query(
+            func.coalesce(func.sum(FileModel.size_bytes), 0)
+        )
+        .filter(
+            FileModel.user_id == current_user.user_id,
+            FileModel.deleted_at.is_(None)
+        )
+        .scalar()
+    )
+
+    used_bytes = int(used_bytes or 0)
+    quota_bytes = get_active_quota_bytes(
+        db,
+        current_user.user_id
+    )
+
+    if used_bytes + file_record.size_bytes > quota_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail="Không đủ dung lượng để khôi phục tập tin này."
+        )
+
+    # Khôi phục file bằng cách bỏ trạng thái đã xóa
+    file_record.deleted_at = None
+
+    try:
+        db.commit()
+        db.refresh(file_record)
+
+    except Exception as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to restore file"
+        ) from error
+
+    return {
+        "message": "File restored successfully",
+        "data": {
+            "file_id": file_record.file_id,
+            "file_name": file_record.file_name,
+            "object_key": file_record.object_key,
+            "mime_type": file_record.mime_type,
+            "size_bytes": file_record.size_bytes,
+            "uploaded_at": file_record.uploaded_at
+        }
     }

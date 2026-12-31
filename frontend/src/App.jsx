@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, Link, useLocation } from "react-router-dom";
 import OverviewPage from "./pages/Overview";
+import TrashPage from "./pages/Trash";
 import FilesPage from "./pages/Files";
 import StoragePage from "./pages/Storage";
 import AuthPage from "./pages/Auth";
@@ -49,7 +50,15 @@ function Sidebar() {
           <span>▤</span>
           Tập tin của tôi
         </NavLink>
-
+        <NavLink
+          to="/trash"
+          className={({ isActive }) =>
+            `nav-item ${isActive ? "active" : ""}`
+          }
+        >
+          <span>♲</span>
+          Thùng rác
+        </NavLink>
         <NavLink
           to="/storage"
           className={({ isActive }) =>
@@ -142,6 +151,11 @@ function PageHeader({ onRefresh }) {
       breadcrumb: "Quản trị / Thanh toán",
       title: "Quản trị thanh toán",
       description: "Theo dõi doanh thu, giao dịch và sự kiện thanh toán.",
+    },
+    "/trash": {
+      breadcrumb: "Không gian làm việc / Thùng rác",
+      title: "Thùng rác",
+      description: "Xem và khôi phục các tập tin đã xóa.",
     },
   };
 
@@ -363,7 +377,10 @@ function CloudStorageApp() {
               />
             }
           />
-
+          <Route
+            path="/trash"
+            element={<TrashPage />}
+          />
           <Route
             path="/storage"
             element={
