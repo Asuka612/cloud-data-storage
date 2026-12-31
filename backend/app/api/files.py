@@ -435,3 +435,59 @@ def restore_file(
             "uploaded_at": file_record.uploaded_at
         }
     }
+# =====================================================
+# 7. PERMANENTLY DELETE FILE
+# =====================================================
+
+@router.delete("/trash/{file_id}/permanent")
+def permanently_delete_file(
+    file_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # Chỉ tìm file đã xóa của chính người dùng
+    file_record = (
+        db.query(FileModel)
+        .filter(
+            FileModel.file_id == file_id,
+            FileModel.user_id == current_user.user_id,
+            FileModel.deleted_at.isnot(None)
+        )
+        .first()
+    )
+
+    if not file_record:
+        raise HTTPException(
+            status_code=404,
+            detail="Deleted file not found"
+        )
+
+    # Xóa nội dung thực tế khỏi Silo trước
+    try:
+        silo_client.remove_object(
+            S3_BUCKET,
+            file_record.object_key
+        )
+    except Exception as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Permanent storage deletion failed: {str(error)}"
+        ) from error
+
+    # Sau khi xóa Object thành công, xóa metadata khỏi MySQL
+    try:
+        db.delete(file_record)
+        db.commit()
+
+    except Exception as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Storage object was deleted but database record removal failed"
+        ) from error
+
+    return {
+        "message": "File permanently deleted",
+        "file_id": file_id,
+        "file_name": file_record.file_name
+    }

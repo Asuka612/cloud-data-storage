@@ -1,7 +1,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useApiFetch } from "../authContext";
-import { formatBytes, formatDate, getFileIcon, getErrorMessage } from "../utils";
+import {
+  formatBytes,
+  formatDate,
+  getFileIcon,
+  getErrorMessage,
+} from "../utils";
 import "./Trash.css";
 
 export default function TrashPage() {
@@ -10,11 +15,17 @@ export default function TrashPage() {
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [restoringId, setRestoringId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState(null);
 
+  // =====================================================
+  // 1. LOAD TRASH
+  // =====================================================
+
   const loadTrash = useCallback(async () => {
     setLoading(true);
+    setMessage(null);
 
     try {
       const response = await apiFetch("/api/files/trash");
@@ -38,6 +49,10 @@ export default function TrashPage() {
   useEffect(() => {
     loadTrash();
   }, [loadTrash]);
+
+  // =====================================================
+  // 2. RESTORE FILE
+  // =====================================================
 
   const handleRestore = async (file) => {
     const confirmed = window.confirm(
@@ -77,9 +92,60 @@ export default function TrashPage() {
     }
   };
 
+  // =====================================================
+  // 3. PERMANENTLY DELETE FILE
+  // =====================================================
+
+  const handlePermanentDelete = async (file) => {
+    const confirmed = window.confirm(
+      `Bạn có chắc chắn muốn XÓA VĨNH VIỄN "${file.file_name}" không?\n\n` +
+      "Nội dung tập tin trên Cloud sẽ bị xóa và không thể khôi phục!"
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(file.file_id);
+    setMessage(null);
+
+    try {
+      const response = await apiFetch(
+        `/api/files/trash/${encodeURIComponent(file.file_id)}/permanent`,
+        { method: "DELETE" }
+      );
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response));
+      }
+
+      setFiles((current) =>
+        current.filter((item) => item.file_id !== file.file_id)
+      );
+
+      setMessage({
+        type: "success",
+        text: `Đã xóa vĩnh viễn "${file.file_name}".`,
+      });
+    } catch (error) {
+      setMessage({
+        type: "error",
+        text: error.message,
+      });
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  // =====================================================
+  // 4. SEARCH
+  // =====================================================
+
   const filteredFiles = files.filter((file) =>
     file.file_name.toLowerCase().includes(search.toLowerCase())
   );
+
+  // =====================================================
+  // 5. RENDER
+  // =====================================================
 
   return (
     <div className="page-content trash-page">
@@ -87,7 +153,8 @@ export default function TrashPage() {
         <div>
           <h2>Thùng rác</h2>
           <p>
-            Các tập tin bạn đã xóa. Bạn có thể khôi phục để tiếp tục sử dụng.
+            Các tập tin bạn đã xóa. Bạn có thể khôi phục
+            hoặc xóa vĩnh viễn.
           </p>
         </div>
 
@@ -96,29 +163,43 @@ export default function TrashPage() {
         </div>
       </div>
 
+      {/* NOTIFICATION */}
       {message && (
         <div className={`message ${message.type}`}>
-          <span>{message.type === "success" ? "✓" : "!"}</span>
+          <span>
+            {message.type === "success" ? "✓" : "!"}
+          </span>
+
           {message.text}
-          <button onClick={() => setMessage(null)}>×</button>
+
+          <button onClick={() => setMessage(null)}>
+            ×
+          </button>
         </div>
       )}
 
+      {/* TRASH TABLE */}
       <section className="trash-card">
         <div className="trash-heading">
           <div>
             <h3>Tập tin đã xóa</h3>
-            <p>Tập tin vẫn được giữ trên Cloud cho đến khi bị xóa vĩnh viễn.</p>
+            <p>
+              Tập tin vẫn được giữ trên Cloud cho đến khi
+              bị xóa vĩnh viễn.
+            </p>
           </div>
 
           <div className="trash-tools">
             <div className="search-box">
               <span>⌕</span>
+
               <input
                 type="text"
                 placeholder="Tìm kiếm tập tin..."
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) =>
+                  setSearch(event.target.value)
+                }
               />
             </div>
 
@@ -155,11 +236,13 @@ export default function TrashPage() {
                 <tr>
                   <td colSpan="5" className="empty-state">
                     <div className="empty-icon">♲</div>
+
                     <strong>
                       {search
                         ? "Không tìm thấy tập tin phù hợp"
                         : "Thùng rác đang trống"}
                     </strong>
+
                     <span>
                       {search
                         ? "Thử tìm kiếm bằng tên khác."
@@ -168,48 +251,83 @@ export default function TrashPage() {
                   </td>
                 </tr>
               ) : (
-                filteredFiles.map((file) => (
-                  <tr key={file.file_id}>
-                    <td>
-                      <div className="file-name">
-                        <span className="file-type-icon">
-                          {getFileIcon(file.file_name)}
+                filteredFiles.map((file) => {
+                  const isRestoring =
+                    restoringId === file.file_id;
+
+                  const isDeleting =
+                    deletingId === file.file_id;
+
+                  const isProcessing =
+                    isRestoring || isDeleting;
+
+                  return (
+                    <tr key={file.file_id}>
+                      <td>
+                        <div className="file-name">
+                          <span className="file-type-icon">
+                            {getFileIcon(file.file_name)}
+                          </span>
+
+                          <strong>{file.file_name}</strong>
+                        </div>
+                      </td>
+
+                      <td>
+                        <span className="format-tag">
+                          {file.mime_type || "Unknown"}
                         </span>
-                        <strong>{file.file_name}</strong>
-                      </div>
-                    </td>
+                      </td>
 
-                    <td>
-                      <span className="format-tag">
-                        {file.mime_type || "Unknown"}
-                      </span>
-                    </td>
+                      <td>
+                        {formatBytes(file.size_bytes)}
+                      </td>
 
-                    <td>{formatBytes(file.size_bytes)}</td>
-                    <td>{formatDate(file.deleted_at)}</td>
+                      <td>
+                        {formatDate(file.deleted_at)}
+                      </td>
 
-                    <td>
-                      <button
-                        className="restore-button"
-                        disabled={restoringId === file.file_id}
-                        onClick={() => handleRestore(file)}
-                      >
-                        {restoringId === file.file_id
-                          ? "Đang khôi phục..."
-                          : "↶ Khôi phục"}
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                      <td>
+                        <div className="trash-actions">
+                          <button
+                            className="restore-button"
+                            disabled={isProcessing}
+                            onClick={() => handleRestore(file)}
+                            title="Khôi phục tập tin"
+                          >
+                            {isRestoring
+                              ? "Đang khôi phục..."
+                              : "↶ Khôi phục"}
+                          </button>
+
+                          <button
+                            className="permanent-delete-button"
+                            disabled={isProcessing}
+                            onClick={() =>
+                              handlePermanentDelete(file)
+                            }
+                            title="Xóa vĩnh viễn tập tin"
+                          >
+                            {isDeleting
+                              ? "Đang xóa..."
+                              : "× Xóa vĩnh viễn"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
+        {/* TABLE FOOTER */}
         <div className="trash-footer">
           <span>
             Hiển thị {filteredFiles.length} / {files.length} tập tin
           </span>
+
           <span>Cloud Data Storage</span>
         </div>
       </section>

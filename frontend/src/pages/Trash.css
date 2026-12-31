@@ -119,3 +119,31 @@
     min-width: 160px;
   }
 }
+.trash-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.permanent-delete-button {
+  padding: 7px 11px;
+  border: 1px solid #f5dada;
+  border-radius: 6px;
+  background: #fff1f1;
+  color: #d94b4b;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.permanent-delete-button:hover {
+  background: #ffe1e1;
+  border-color: #edbcbc;
+}
+
+.permanent-delete-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
